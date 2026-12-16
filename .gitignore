@@ -1,0 +1,11 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Personal data: stays on this computer, never pushed to GitHub
+personal/
+
+# OS / editor clutter
+.DS_Store
+.vscode/
+*.log

@@ -1,0 +1,277 @@
+{
+  "_note": "Fictional sample profile for testing and demos. Import it on the settings page, or copy it to personal/profile.json and replace with your own details.",
+  "personal": {
+    "prefix": {
+      "value": "Mx.",
+      "aliases": [
+        "Mx"
+      ]
+    },
+    "firstName": "Jordan",
+    "lastName": "Sample",
+    "preferredName": "Jo",
+    "pronouns": "they/them",
+    "email": "jordan.sample@example.com",
+    "phone": "514-555-0123",
+    "phoneCountryCode": "+1",
+    "phoneType": "Mobile"
+  },
+  "address": {
+    "street": "123 Rue Exemple",
+    "unit": "Apt 4",
+    "city": {
+      "value": "Montréal",
+      "aliases": [
+        "Montreal",
+        "MTL"
+      ]
+    },
+    "province": {
+      "value": "Quebec",
+      "aliases": [
+        "QC",
+        "Québec"
+      ]
+    },
+    "postalCode": "H0H 0H0",
+    "country": {
+      "value": "Canada",
+      "aliases": [
+        "CA",
+        "CAN"
+      ]
+    },
+    "currentMetroArea": "Montreal, QC"
+  },
+  "links": {
+    "linkedin": "https://www.linkedin.com/in/jordan-sample-example",
+    "github": "https://github.com/jordan-sample-example",
+    "portfolio": {
+      "value": "https://jordan-sample.example.com",
+      "_note": "Used for Portfolio / Website fields."
+    }
+  },
+  "education": [
+    {
+      "school": {
+        "value": "Concordia University",
+        "search": "Concordia",
+        "aliases": [
+          "Concordia"
+        ]
+      },
+      "optional": false,
+      "degree": {
+        "value": "Bachelor of Engineering",
+        "search": "Bachelor",
+        "aliases": [
+          "B.Eng",
+          "BEng",
+          "Bachelor's Degree",
+          "Bachelor's"
+        ]
+      },
+      "program": {
+        "value": "Computer Engineering",
+        "search": "Computer Eng",
+        "aliases": [
+          "Engineering - Computer",
+          "B.Eng Computer Engineering"
+        ],
+        "fallbacks": [
+          "Electrical Engineering"
+        ]
+      },
+      "coop": true,
+      "coopWorkTermRequired": true,
+      "startDate": "2025-09",
+      "endDate": "2029-05",
+      "currentYearOfStudy": {
+        "value": "2nd year",
+        "aliases": [
+          "U2",
+          "Year 2",
+          "Second year",
+          "Sophomore"
+        ]
+      },
+      "gpa": "3.7",
+      "gpaScale": "4.3",
+      "coursework": [
+        "Data Structures",
+        "Digital Systems",
+        "Object-Oriented Programming"
+      ],
+      "activities": [
+        "Robotics Club",
+        "Hackathon Organizing Team"
+      ]
+    },
+    {
+      "school": {
+        "value": "Dawson College",
+        "search": "Dawson",
+        "aliases": []
+      },
+      "optional": true,
+      "_optionalNote": "Only added when the site's degree dropdown has a matching option (DEC/CEGEP/College Diploma). Otherwise skipped.",
+      "degree": {
+        "value": "DEC (Diploma of College Studies)",
+        "search": "DEC",
+        "aliases": [
+          "DEC",
+          "CEGEP",
+          "Diploma of College Studies",
+          "College Diploma"
+        ]
+      },
+      "program": {
+        "value": "Pure and Applied Science",
+        "search": "Pure and Applied",
+        "aliases": [
+          "Science"
+        ]
+      },
+      "startDate": "2023-08",
+      "endDate": "2025-05",
+      "honours": [
+        "Dean's List"
+      ]
+    }
+  ],
+  "experience": [
+    {
+      "title": "Software Developer Intern",
+      "company": "Example Robotics Inc.",
+      "location": "Montreal, QC",
+      "startDate": "2026-05",
+      "endDate": "2026-08",
+      "current": false,
+      "description": "Built a Python dashboard to monitor robot telemetry. Wrote unit tests that raised coverage from 40% to 75%."
+    },
+    {
+      "title": "Teaching Assistant",
+      "company": "Concordia University",
+      "location": "Montreal, QC",
+      "startDate": "2026-09",
+      "endDate": null,
+      "current": true,
+      "description": "Run weekly lab sessions for an introductory programming course of 40 students."
+    }
+  ],
+  "skills": {
+    "languages": [
+      "Java",
+      "Python",
+      "C",
+      "JavaScript"
+    ],
+    "frameworks": [
+      "React",
+      "Flask",
+      "JUnit"
+    ],
+    "tools": [
+      "Git",
+      "Docker",
+      "Linux",
+      "VS Code"
+    ],
+    "engineering": [
+      "Arduino",
+      "Verilog"
+    ]
+  },
+  "spokenLanguages": [
+    {
+      "language": "English",
+      "level": "Native"
+    },
+    {
+      "language": "French",
+      "level": "Fluent"
+    },
+    {
+      "language": "Spanish",
+      "level": "Intermediate"
+    }
+  ],
+  "awards": [
+    "Example Hackathon 2026: 2nd place",
+    "Dean's List"
+  ],
+  "workAuthorization": {
+    "citizenship": "Canada",
+    "status": "Canadian citizen",
+    "permitExpiry": "",
+    "authorizedCanada": "Yes",
+    "canadianCitizenOrPR": "Yes",
+    "requiresSponsorship": "No",
+    "authorizedUS": "No"
+  },
+  "availability": {
+    "targetTerm": "Summer 2027",
+    "startDate": "2027-05-04",
+    "endDate": "2027-08-28",
+    "endDateFlexible": "",
+    "termLengthMonths": {
+      "preferred": 4,
+      "acceptable": [
+        4
+      ]
+    },
+    "workMode": "Hybrid or on-site",
+    "willingToRelocate": "No",
+    "preferredLocations": "Montreal, QC"
+  },
+  "compensation": {
+    "expectedHourly": 24,
+    "expectedYearly": "",
+    "currency": "CAD",
+    "_note": "Fill hourly only. Yearly salary fields are left blank for the user."
+  },
+  "eeo": {
+    "gender": {
+      "value": "Non-binary",
+      "aliases": [
+        "Another gender",
+        "Prefer to self-describe"
+      ]
+    },
+    "ethnicity": {
+      "value": "Prefer not to say",
+      "aliases": [
+        "I don't wish to answer",
+        "Decline to self-identify",
+        "Prefer not to answer"
+      ]
+    },
+    "hispanicOrLatino": "Prefer not to say",
+    "visibleMinority": "Prefer not to say",
+    "indigenous": "No",
+    "disability": "Prefer not to say",
+    "veteran": {
+      "value": "No",
+      "aliases": [
+        "I am not a protected veteran",
+        "Not a veteran"
+      ]
+    }
+  },
+  "misc": {
+    "over18": "Yes",
+    "age": 20,
+    "driversLicense": "No",
+    "previouslyWorkedHere": "No",
+    "hearAboutUs": {
+      "value": "ASK_PER_APPLICATION",
+      "options": [
+        "LinkedIn",
+        "Indeed",
+        "Jobright",
+        "Other"
+      ],
+      "_note": "Chosen on the panel per application; Other = leave blank."
+    }
+  }
+}

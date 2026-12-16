@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test application form</title>
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 720px; margin: 30px auto; }
+    .field { margin: 12px 0; display: flex; flex-direction: column; gap: 4px; }
+    input, select, textarea { padding: 6px; font: inherit; }
+    header { display: flex; justify-content: flex-end; }
+  </style>
+</head>
+<body>
+  <!-- Site search: must be ignored -->
+  <header><input type="search" name="q" placeholder="Search jobs" /></header>
+
+  <h1>Apply: Software Developer Intern</h1>
+  <form id="app">
+    <h2>Personal information</h2>
+    <div class="field"><label for="fn">First Name *</label><input id="fn" name="firstName" required /></div>
+    <div class="field"><label for="ln">Last Name *</label><input id="ln" name="lastName" required /></div>
+    <div class="field"><label for="mn">Middle name</label><input id="mn" /></div>
+    <div class="field"><label for="em">Email address</label><input id="em" type="email" value="already@there.com" /></div>
+    <div class="field"><label for="ph">Mobile</label><input id="ph" type="tel" autocomplete="tel" /></div>
+    <div class="field"><label for="a1">Address line 1</label><input id="a1" /></div>
+    <div class="field"><label for="a2">Apt / Suite</label><input id="a2" /></div>
+    <div class="field"><label for="city">City</label><input id="city" /></div>
+    <div class="field">
+      <label for="prov">Province</label>
+      <select id="prov"><option value="">Select…</option><option>Ontario</option><option>Quebec</option></select>
+    </div>
+    <div class="field"><input id="pc" placeholder="Postal code" /></div>
+    <div class="field"><label for="ctry">Country</label><input id="ctry" /></div>
+    <div class="field"><label for="hidden-test">Hidden</label><input id="hidden-test" style="display:none" /></div>
+    <div class="field"><label for="dis">Disabled</label><input id="dis" disabled /></div>
+
+    <h2>Links</h2>
+    <div class="field"><input id="li" aria-label="LinkedIn profile URL" /></div>
+    <div class="field"><div>GitHub</div><input id="gh" /></div>
+    <div class="field"><input id="web" name="personal_website" /></div>
+
+    <h2>Education</h2>
+    <div class="field"><label for="school">School</label><input id="school" /></div>
+    <div class="field"><label for="major">Major / Field of study</label><input id="major" /></div>
+    <div class="field"><label for="grad">Expected graduation date</label><input id="grad" placeholder="MM/YYYY" /></div>
+    <div class="field"><label for="gpa">GPA</label><input id="gpa" /></div>
+    <div class="field"><label for="edcity">City</label><input id="edcity" /></div>
+
+    <h2>Work experience</h2>
+    <div class="field"><label for="co">Company</label><input id="co" /></div>
+    <div class="field"><label for="wsd">Start date</label><input id="wsd" type="month" /></div>
+
+    <h2>Availability</h2>
+    <div class="field"><label for="start">Earliest available start date</label><input id="start" type="date" /></div>
+    <div class="field"><label for="rate">Expected hourly rate (CAD)</label><input id="rate" type="number" /></div>
+    <div class="field"><label for="annual">Expected annual salary</label><input id="annual" /></div>
+    <div class="field"><label for="hear">How did you hear about us?</label><input id="hear" /></div>
+    <div class="field"><label for="why">Why do you want to work here?</label><textarea id="why"></textarea></div>
+
+    <fieldset>
+      <legend>Will you now or in the future require sponsorship?</legend>
+      <label><input type="radio" name="spons" value="yes" /> Yes</label>
+      <label><input type="radio" name="spons" value="no" /> No</label>
+    </fieldset>
+    <div class="field"><label><input type="checkbox" id="news" /> Send me job alerts</label></div>
+    <div class="field"><label><input type="checkbox" id="cert" required /> I certify this information is accurate</label></div>
+
+    <button type="submit">Submit</button>
+  </form>
+
+  <script>
+    // Simulates a framework-controlled input: records the value only if an
+    // "input" event fires, like React's onChange.
+    const seen = {};
+    document.addEventListener("input", (e) => { seen[e.target.id] = e.target.value; });
+    window.__inputEvents = seen;
+    document.getElementById("app").addEventListener("submit", (e) => e.preventDefault());
+  </script>
+</body>
+</html>

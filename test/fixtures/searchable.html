@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test searchable dropdowns</title>
+  <link rel="icon" href="data:," />
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 640px; margin: 30px auto; }
+    .combo { position: relative; margin: 14px 0; }
+    input, button { font: inherit; padding: 6px; width: 300px; text-align: left; }
+    ul { position: absolute; margin: 0; padding: 0; list-style: none; background: #fff; border: 1px solid #999; width: 310px; z-index: 5; }
+    li { padding: 5px; }
+  </style>
+</head>
+<body>
+<h1>Apply</h1>
+<div id="form"></div>
+<script>
+  // Hand-written ARIA comboboxes. Like strict real ones, typed text that isn't
+  // picked from the list is never accepted: window.picked holds the real answers.
+  window.picked = {};
+  // ?noprogram: the user's own program isn't offered, only a close one
+  const programs = location.search.includes("noprogram")
+    ? ["Civil Engineering", "Electrical Engineering", "History"]
+    : ["Computer Science", "Electrical Engineering", "Engineering - Computer", "Engineering - Software", "Pure and Applied Science"];
+  const dec = location.search.includes("dec") ? ["College Diploma (DEC)"] : [];
+  function combo({ id, label, options, delay = 0, min = 0, button = false }, parent) {
+    const wrap = document.createElement("div");
+    wrap.className = "combo";
+    wrap.innerHTML = `<label for="${id}">${label}</label><br>` + (button
+      ? `<button type="button" id="${id}" aria-haspopup="listbox" aria-expanded="false">Select One</button>`
+      : `<input id="${id}" role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="Search…" />`);
+    parent.appendChild(wrap);
+    const el = wrap.querySelector(`#${id}`);
+    let list, timer;
+    const close = () => { list?.remove(); list = null; el.setAttribute("aria-expanded", "false"); };
+    const show = () => {
+      clearTimeout(timer);
+      const q = button ? "" : el.value.toLowerCase();
+      if (q.length < min) return close();
+      timer = setTimeout(() => {
+        close();
+        list = document.createElement("ul");
+        list.setAttribute("role", "listbox");
+        for (const o of options.filter((o) => o.toLowerCase().includes(q))) {
+          const li = document.createElement("li");
+          li.setAttribute("role", "option");
+          li.textContent = o;
+          li.addEventListener("mousedown", (e) => e.preventDefault());
+          li.addEventListener("click", () => { picked[id] = o; if (button) el.textContent = o; else el.value = o; close(); });
+          list.appendChild(li);
+        }
+        wrap.appendChild(list);
+        el.setAttribute("aria-expanded", "true");
+      }, delay);
+    };
+    if (button) el.addEventListener("click", () => (list ? close() : show()));
+    else { el.addEventListener("input", show); el.addEventListener("click", show); }
+    el.addEventListener("blur", () => { clearTimeout(timer); setTimeout(close, 20); });
+  }
+  const root = document.getElementById("form");
+  const heading = (t) => { const h = document.createElement("h2"); h.textContent = t; root.appendChild(h); };
+  heading("Personal");
+  combo({ id: "city", label: "City", min: 3, delay: 400, options: ["Montreal, Wisconsin, United States", "Montréal, Quebec, Canada", "Montreal-Ouest, Quebec, Canada"] }, root);
+  combo({ id: "country", label: "Country", button: true, options: ["Canada", "United States"] }, root);
+  combo({ id: "nomatch", label: "Pronouns", options: ["he/him", "she/her"] }, root);
+  heading("Education");
+  const edu = document.createElement("div");
+  root.appendChild(edu);
+  let n = 0;
+  const add = () => {
+    const i = n++;
+    combo({ id: `school${i}`, label: "School", min: 2, delay: 600, options: ["Concordia College", "Concordia University", "Dawson College", "McGill University"] }, edu);
+    combo({ id: `degree${i}`, label: "Degree", button: true, options: ["High School Diploma", ...dec, "Bachelor's Degree"] }, edu);
+    combo({ id: `program${i}`, label: "Program", options: programs }, edu);
+  };
+  add();
+  const b = document.createElement("button");
+  b.type = "button"; b.textContent = "Add another"; b.onclick = add;
+  root.appendChild(b);
+</script>
+</body>
+</html>

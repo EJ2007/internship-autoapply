@@ -1,0 +1,329 @@
+import type { FoundVia, Profile } from "../../shared/types";
+import { ASK_PER_APPLICATION, get, str, USE_JOB_LOCATION, variants } from "./profile";
+import { normalize } from "./text";
+
+export interface RuleContext {
+  profile: Profile;
+  foundVia: FoundVia;
+  /** Which education entry the current form block is for (0 = main school). */
+  eduIndex?: number;
+}
+
+/**
+ * What a rule decided for a field:
+ *  - { value }           fill this
+ *  - { blank, reason }   intentionally leave empty (highlighted only if required)
+ *  - { needsUser, reason } can't answer; highlight for the user
+ */
+export type Answer =
+  | {
+      value: string;
+      kind?: "date" | "number";
+      /** Other accepted spellings, for dropdowns and choices. */
+      options?: string[];
+      /** What to type into a searchable dropdown ("Software Eng"). */
+      search?: string;
+      /** Acceptable but approximate options: filled yellow. */
+      fallbacks?: string[];
+      /** Only accept options that equal or start with the answer (yes/no, personal questions). */
+      strict?: boolean;
+      /** Fill, but ask the user to check. */
+      unsure?: string;
+    }
+  | { blank: true; reason: string }
+  | { needsUser: true; reason: string };
+
+export interface Rule {
+  id: string;
+  /** Rules marked "education" are the only ones used inside an Education section. */
+  section?: "education";
+  /** Only applies inside its section (e.g. a bare "Start date" under Education). */
+  sectionOnly?: boolean;
+  /** Patterns tested against normalized question text. */
+  match: RegExp;
+  /** If any of these match, the rule doesn't apply. */
+  exclude?: RegExp;
+  /** HTML autocomplete tokens that identify this field with certainty. */
+  autocomplete?: string[];
+  answer: (ctx: RuleContext, question: string) => Answer;
+}
+
+/** Profile value -> Answer, treating missing values as "needs you". */
+function fromProfile(ctx: RuleContext, path: string, what: string): Answer {
+  const v = str(ctx.profile, path);
+  if (v === undefined) return { needsUser: true, reason: `No ${what} in your profile` };
+  if (v === "") return { blank: true, reason: `${what} left blank in your profile` };
+  const fallbacks = get(ctx.profile, `${path}.fallbacks`);
+  return {
+    value: v,
+    options: variants(ctx.profile, path).slice(1),
+    search: str(ctx.profile, `${path}.search`),
+    fallbacks: Array.isArray(fallbacks) ? fallbacks.map(String) : undefined,
+  };
+}
+
+/** Yes/No answer from a profile value such as "Yes, anywhere in Canada". */
+function yesNo(ctx: RuleContext, path: string, what: string): Answer {
+  const v = normalize(str(ctx.profile, path) ?? "");
+  const word = /^(yes|no)\b/.exec(v)?.[1];
+  if (word) return { value: word === "yes" ? "Yes" : "No", options: word === "yes" ? ["Oui"] : ["Non"], strict: true };
+  return personal(ctx, path, what);
+}
+
+/** Self-identification: match options strictly, never by a loose mention. */
+function personal(ctx: RuleContext, path: string, what: string): Answer {
+  const a = fromProfile(ctx, path, what);
+  return "value" in a ? { ...a, strict: true } : a;
+}
+
+const askUser = (reason: string): Answer => ({ needsUser: true, reason });
+
+const US = /\b(united states|usa|u s a?|us)\b/;
+const ELSEWHERE = /\b(united kingdom|uk|europe|european|eu|australia|india|france|germany|mexico|singapore)\b/;
+
+/** "Are you authorized to work…", including the "…without sponsorship" wording. */
+function workAuthorization(ctx: RuleContext, q: string): Answer {
+  if (/\b(not|unable|restrictions?|limitations?)\b/.test(q)) return askUser("Please read this one carefully");
+  if (ELSEWHERE.test(q) || (US.test(q) && /canada/.test(q))) return askUser("Asks about another country");
+  const auth = yesNo(ctx, US.test(q) ? "workAuthorization.authorizedUS" : "workAuthorization.authorizedCanada", "work authorization");
+  if (/sponsor/.test(q)) {
+    if (!/without/.test(q) || US.test(q)) return askUser("Asks two things at once");
+    const sponsor = yesNo(ctx, "workAuthorization.requiresSponsorship", "sponsorship answer");
+    return "value" in auth && auth.value === "Yes" && "value" in sponsor && sponsor.value === "No"
+      ? auth
+      : askUser("Work authorization without sponsorship");
+  }
+  return auth;
+}
+
+/** Immigration status -> the wordings used in status dropdowns. */
+function immigrationStatus(ctx: RuleContext): Answer {
+  const a = personal(ctx, "workAuthorization.status", "immigration status");
+  if (!("value" in a)) return a;
+  const v = normalize(a.value);
+  if (/study permit/.test(v)) return { ...a, options: ["Study permit", "Student permit", "Student visa", "International student"] };
+  if (/permanent resident/.test(v)) return { ...a, options: ["Permanent resident"] };
+  if (/citizen/.test(v)) return { ...a, options: ["Canadian citizen", "Citizen"] };
+  return a;
+}
+
+/** "Have you worked for RBC?": sure only when the question is clearly about this employer. */
+function workedHere(ctx: RuleContext, q: string): Answer {
+  const jobs = get(ctx.profile, "experience");
+  const page = `${q} ${normalize(document.title)} ${normalize(location.hostname)}`;
+  for (const j of Array.isArray(jobs) ? jobs : []) {
+    const company = typeof j === "object" && j && !Array.isArray(j) ? normalize(String(j.company ?? "")) : "";
+    if (company && page.includes(company.split(" ")[0])) return askUser("This employer may be in your work history");
+  }
+  const a = yesNo(ctx, "misc.previouslyWorkedHere", "previous employment answer");
+  if (!("value" in a)) return a;
+  const host = normalize(location.hostname).split(" ").filter((w) => w.length > 2 && !/^(www|com|jobs|careers?|apply)$/.test(w));
+  const aboutThem = /\b(here|us|our|this (company|organi[sz]ation|employer))\b/.test(q) || host.some((w) => q.split(" ").includes(w));
+  return aboutThem ? a : { ...a, unsure: "Assumed this asks about the company you're applying to" };
+}
+
+/** City answers also accept "Montreal, Quebec, Canada" style options. */
+function cityAnswer(ctx: RuleContext, path: string, what: string): Answer {
+  const a = fromProfile(ctx, path, what);
+  if (!("value" in a)) return a;
+  const cities = [a.value, ...(a.options ?? [])].map((c) => c.split(",")[0].trim());
+  const places = cities.flatMap((c) => variants(ctx.profile, "address.province").map((p) => `${c}, ${p}`));
+  return { ...a, options: [...(a.options ?? []), ...places], search: cities[0] };
+}
+
+const FOUND_VIA_FALLBACKS: Record<FoundVia, string[]> = {
+  LinkedIn: ["Social Media", "Social Network", "Job Board", "Online Job Board", "Job Site", "Internet"],
+  Indeed: ["Job Board", "Online Job Board", "Job Site", "Job Posting", "Internet"],
+  Jobright: ["Job Board", "Online Job Board", "Job Site", "Job Posting", "Internet"],
+  Other: [],
+};
+
+const edu = (c: RuleContext) => `education.${c.eduIndex ?? 0}`;
+
+/**
+ * Ordered: the first matching rule wins, so specific rules come before general
+ * ones ("preferred name" before "first name", "email address" before "address").
+ */
+export const RULES: Rule[] = [
+  // ---- identity ----
+  { id: "email", match: /\be ?mail\b|\bcourriel\b|adresse electronique/, autocomplete: ["email"],
+    answer: (c) => fromProfile(c, "personal.email", "email") },
+  { id: "prefix", match: /^(name )?prefix$|salutation|^title$|^civilite$|courtesy title/,
+    answer: (c) => personal(c, "personal.prefix", "prefix") },
+  { id: "preferredName", match: /preferred (first )?name|nickname|nom prefere|prenom usuel|goes by/,
+    answer: (c) => fromProfile(c, "personal.preferredName", "preferred name") },
+  { id: "pronouns", match: /pronoun/,
+    answer: (c) => fromProfile(c, "personal.pronouns", "pronouns") },
+  { id: "middleName", match: /middle (name|initial)/, autocomplete: ["additional-name"],
+    answer: () => ({ blank: true, reason: "No middle name" }) },
+  { id: "firstName", match: /first name|given name|forename|\bprenom\b|^first$/, exclude: /last|family/,
+    autocomplete: ["given-name"], answer: (c) => fromProfile(c, "personal.firstName", "first name") },
+  { id: "lastName", match: /last name|family name|surname|nom de famille|^nom$|^last$/,
+    autocomplete: ["family-name"], answer: (c) => fromProfile(c, "personal.lastName", "last name") },
+  { id: "fullName", match: /^(your |full |legal |applicant )?name$|full name|legal name|nom complet/,
+    autocomplete: ["name"], answer: (c) => {
+      const f = str(c.profile, "personal.firstName"), l = str(c.profile, "personal.lastName");
+      return f && l ? { value: `${f} ${l}` } : { needsUser: true, reason: "Name missing from profile" };
+    } },
+
+  // ---- phone ----
+  { id: "phoneCountryCode", match: /country code|country phone code|dialing code|calling code|indicatif/, autocomplete: ["tel-country-code"],
+    answer: (c) => {
+      const a = fromProfile(c, "personal.phoneCountryCode", "phone country code");
+      // "+1" is shared by several countries, so dropdowns also match on the country name.
+      return "value" in a ? { ...a, options: variants(c.profile, "address.country") } : a;
+    } },
+  { id: "phoneType", match: /phone (device )?type|type of phone|device type/,
+    answer: (c) => {
+      const a = fromProfile(c, "personal.phoneType", "phone type");
+      return "value" in a && a.value === "Mobile" ? { ...a, options: ["Cell", "Cellular", "Cell phone"] } : a;
+    } },
+  { id: "phoneExtension", match: /\bextension\b|\bext\b/, autocomplete: ["tel-extension"],
+    answer: () => ({ blank: true, reason: "No phone extension" }) },
+  { id: "phone", match: /phone|mobile|\bcell\b|telephone|\btel\b/, exclude: /\btype\b|device/,
+    autocomplete: ["tel", "tel-national"], answer: (c) => fromProfile(c, "personal.phone", "phone") },
+
+  // ---- address ----
+  { id: "addressLine2", match: /address line 2|address 2|\bapt\b|apartment|suite|\bunit\b|appartement/,
+    autocomplete: ["address-line2"], answer: (c) => fromProfile(c, "address.unit", "unit / apartment") },
+  { id: "postalCode", match: /postal|\bzip\b|code postal/, autocomplete: ["postal-code"],
+    answer: (c) => fromProfile(c, "address.postalCode", "postal code") },
+  { id: "street", match: /address line 1|address 1|street|^address$|home address|mailing address|residential address|\badresse\b|^(current )?address/,
+    exclude: /e ?mail|line 2|\bweb\b|\burl\b|\bip\b/, autocomplete: ["street-address", "address-line1"],
+    answer: (c) => fromProfile(c, "address.street", "street address") },
+  { id: "preferredLocation", match: /preferred (work |job |office )?location|location preference|which (office|location|city)|preferred city/,
+    answer: (c) => str(c.profile, "availability.preferredLocations") === USE_JOB_LOCATION
+      ? { needsUser: true, reason: "Use the job's location" }
+      : fromProfile(c, "availability.preferredLocations", "preferred location") },
+  { id: "currentLocation", match: /current (location|city)|where are you (currently )?(located|based)|^location$|city of residence/,
+    answer: (c) => cityAnswer(c, "address.currentMetroArea", "current location") },
+  { id: "city", match: /\bcity\b|\btown\b|\bville\b|municipality/, autocomplete: ["address-level2"],
+    answer: (c) => cityAnswer(c, "address.city", "city") },
+  { id: "province", match: /province|\bstate\b|\bregion\b|territory/, exclude: /united states|statement/,
+    autocomplete: ["address-level1"], answer: (c) => fromProfile(c, "address.province", "province") },
+  // ---- work authorization (before citizenship / country, which also match these questions) ----
+  { id: "immigrationStatus", match: /(citizenship|immigration|residency|work authori[sz]ation) status|status in canada/, exclude: /^(are|do|will) you/,
+    answer: immigrationStatus },
+  { id: "workAuthorization", match: /authori[sz]ed to (legally )?work|legally (entitled|authori[sz]ed|able|eligible|permitted|allowed)|eligible to (legally )?work|eligib\w+ to work|right to work|entitled to work/,
+    answer: workAuthorization },
+  { id: "sponsorship", match: /sponsor/,
+    answer: (c, q) => US.test(q) || ELSEWHERE.test(q) || /without|\bnot\b/.test(q)
+      ? askUser("Sponsorship question with unusual wording")
+      : yesNo(c, "workAuthorization.requiresSponsorship", "sponsorship answer") },
+  { id: "citizenOrPR", match: /^(are|do) you .*(citizen|permanent resident)/,
+    answer: (c, q) => {
+      if (US.test(q) || ELSEWHERE.test(q) || /permit|visa|protected|refugee|\bnot\b/.test(q)) return askUser("Please read this one carefully");
+      const either = yesNo(c, "workAuthorization.canadianCitizenOrPR", "citizen / PR answer");
+      if (/citizen/.test(q) && /permanent resident/.test(q)) return either;
+      // Asks about only one of the two: "No" to both settles it, "Yes" doesn't say which.
+      return "value" in either && either.value === "No" ? either : askUser("Citizen or permanent resident: please pick");
+    } },
+  { id: "citizenship", match: /citizenship|nationality|citoyennete|nationalite/,
+    answer: (c) => fromProfile(c, "workAuthorization.citizenship", "citizenship") },
+  { id: "country", match: /\bcountry\b|\bpays\b/, exclude: /citizenship|authori[sz]ed|code/,
+    autocomplete: ["country", "country-name"], answer: (c) => fromProfile(c, "address.country", "country") },
+
+  // ---- links ----
+  { id: "linkedin", match: /linked ?in/, answer: (c) => fromProfile(c, "links.linkedin", "LinkedIn URL") },
+  { id: "github", match: /git ?hub/, answer: (c) => fromProfile(c, "links.github", "GitHub URL") },
+  { id: "portfolio", match: /portfolio|personal (web ?)?site|\bwebsite\b|web site|\bblog\b|other (url|link)|site web/,
+    autocomplete: ["url"], answer: (c) => fromProfile(c, "links.portfolio", "portfolio URL") },
+
+  // ---- education (first / main entry) ----
+  { id: "eduStart", section: "education", sectionOnly: true, match: /start (date|month|year)|^from\b|date from/,
+    answer: (c) => dateAnswer(c, `${edu(c)}.startDate`, "school start date") },
+  { id: "eduEnd", section: "education", sectionOnly: true, match: /end (date|month|year)|^to\b|date to\b/,
+    answer: (c) => dateAnswer(c, `${edu(c)}.endDate`, "school end date") },
+  { id: "coop", section: "education", exclude: /^(which|what|how|when)\b|\bnot\b|letter|completed|previous/,
+    match: /(enrol\w*|registered|participat\w*|student) .*co ?op|co ?op (program|student)|(part of|required (by|for|as)|requirement (of|for)|mandatory) .*(co ?op|program|curriculum|degree|studies)|required work term/,
+    answer: (c, q) => {
+      const v = get(c.profile, `education.0.${/part of|requir|mandatory/.test(q) ? "coopWorkTermRequired" : "coop"}`);
+      return typeof v === "boolean" ? { value: v ? "Yes" : "No", options: [v ? "Oui" : "Non"], strict: true } : askUser("Co-op question: not in your profile");
+    } },
+  { id: "gradDate", section: "education", match: /graduation|expected grad|date of graduation|completion date|date de fin d etudes/,
+    answer: (c) => dateAnswer(c, `${edu(c)}.endDate`, "graduation date") },
+  { id: "yearOfStudy", section: "education", match: /year of study|current year|academic (year|standing)|year in (school|program)|annee d etudes/,
+    answer: (c) => fromProfile(c, `${edu(c)}.currentYearOfStudy`, "year of study") },
+  { id: "gpa", section: "education", match: /\bgpa\b|grade point|cumulative average|\bcgpa\b|moyenne/,
+    answer: (c) => fromProfile(c, `${edu(c)}.gpa`, "GPA") },
+  // A degree in progress isn't the highest one completed: don't overstate it.
+  { id: "highestDegree", section: "education", match: /(highest|completed|obtained|attained|earned).*(degree|education|diploma)|(degree|education|diploma).*(completed|obtained|attained|earned)/,
+    answer: () => askUser("Highest vs. completed degree: please pick") },
+  { id: "degree", section: "education", match: /\bdegree\b|diplome|level of education|education level/,
+    answer: (c) => {
+      const a = fromProfile(c, `${edu(c)}.degree`, "degree");
+      return "value" in a && /^bachelor/i.test(a.value) ? { ...a, options: [...(a.options ?? []), "Bachelors", "Bachelors Degree", "Bachelor Degree", "Bachelor"] } : a;
+    } },
+  { id: "program", section: "education", match: /\bmajor\b|\bprogram\b|field of study|discipline|area of study|specialization|concentration|programme|domaine d etudes/,
+    exclude: /co ?op program/, answer: (c) => fromProfile(c, `${edu(c)}.program`, "program") },
+  { id: "school", section: "education", match: /school|university|institution|\bcollege\b|\becole\b|universite|etablissement/,
+    exclude: /high school|graduat/, answer: (c) => fromProfile(c, `${edu(c)}.school`, "school") },
+
+  // ---- availability & pay ----
+  { id: "startAvailability", match: /(earliest|available|availability).*start|start date|when can you start|date available|disponibilite/,
+    answer: (c) => dateAnswer(c, "availability.startDate", "start date") },
+  { id: "endAvailability", match: /latest end|end date|available until|finish date/,
+    answer: (c) => dateAnswer(c, "availability.endDate", "end date") },
+  { id: "termLength", match: /(term|internship|co ?op|work term) (length|duration)|how many months|\bduration\b/,
+    answer: (c) => {
+      const m = get(c.profile, "availability.termLengthMonths");
+      const n = typeof m === "object" && m !== null && !Array.isArray(m) ? m.preferred : m;
+      return n ? { value: String(n), kind: "number", options: [`${n} months`, `${n} month`] } : { needsUser: true, reason: "No term length in profile" };
+    } },
+  { id: "salary", match: /salary|compensation|pay (rate|expectation)|hourly rate|\bwage\b|remuneration|salaire|desired pay/,
+    answer: (c, q) => /year|annual|annuel|per annum/.test(q)
+      ? { needsUser: true, reason: "Yearly salary: left for you" }
+      : (() => {
+          const h = str(c.profile, "compensation.expectedHourly");
+          return h ? { value: h, kind: "number" as const } : { needsUser: true, reason: "No expected pay in profile" };
+        })() },
+
+  { id: "relocate", match: /relocat/, exclude: /assist|reimburs|expens|support|package/,
+    answer: (c, q) => US.test(q) || ELSEWHERE.test(q) ? askUser("Relocation outside Canada") : yesNo(c, "availability.willingToRelocate", "relocation answer") },
+  { id: "targetTerm", match: /which (work |co ?op |internship )?term|(co ?op|internship|work) (term|season)|what term/, exclude: /length|duration|how many|completed|previous/,
+    answer: (c) => fromProfile(c, "availability.targetTerm", "work term") },
+
+  // ---- self-identification ----
+  { id: "gender", match: /\bgender\b|\bsex\b|\bgenre\b/, exclude: /transgender|orientation|same gender|at birth/,
+    answer: (c) => personal(c, "eeo.gender", "gender") },
+  { id: "hispanic", match: /hispanic|latino/, exclude: /ethnicity|\brace\b/,
+    answer: (c) => yesNo(c, "eeo.hispanicOrLatino", "answer") },
+  { id: "visibleMinority", match: /visible minorit|raciali[sz]ed|minorite visible/,
+    answer: (c) => yesNo(c, "eeo.visibleMinority", "visible minority answer") },
+  { id: "ethnicity", match: /ethnic|\brace\b|racial/,
+    answer: (c) => personal(c, "eeo.ethnicity", "ethnicity") },
+  { id: "indigenous", match: /indigenous|aboriginal|first nations|autochtone/,
+    answer: (c) => yesNo(c, "eeo.indigenous", "Indigenous answer") },
+  { id: "disability", match: /disabilit|\bhandicap/, exclude: /accommodat/,
+    answer: (c) => yesNo(c, "eeo.disability", "disability answer") },
+  { id: "veteran", match: /veteran/,
+    answer: (c) => {
+      const a = yesNo(c, "eeo.veteran", "veteran answer");
+      return "value" in a ? { ...a, options: [...(a.options ?? []), ...variants(c.profile, "eeo.veteran").slice(1)] } : a;
+    } },
+
+  // ---- misc ----
+  { id: "over18", match: /\b18\b.*(years|older|age|over)|(over|least|age of) 18\b/, exclude: /under|younger|18 months|hours/,
+    answer: (c) => yesNo(c, "misc.over18", "18+ answer") },
+  { id: "driversLicense", match: /driver s? ?licen[cs]e|driving licen[cs]e|permis de conduire/, exclude: /class|number|vehicle|\bcar\b|expir/,
+    answer: (c) => yesNo(c, "misc.driversLicense", "driver's license answer") },
+  { id: "workedHere", match: /(have you|previously|ever) .*(worked (for|at|here)|employed (by|at|here)|been an? employee)|former employee/,
+    answer: workedHere },
+  { id: "hearAboutUs", match: /how did you (hear|find|learn)|where did you (hear|find|see|learn)|referral source|\bsource\b|comment avez vous/,
+    answer: (c) => {
+      const v = str(c.profile, "misc.hearAboutUs");
+      if (v && v !== ASK_PER_APPLICATION) return { value: v };
+      return c.foundVia === "Other" ? { needsUser: true, reason: "Found via: Other" } : { value: c.foundVia, fallbacks: FOUND_VIA_FALLBACKS[c.foundVia] };
+    } },
+  { id: "spokenLanguages", match: /languages? (spoken|you speak)|what languages|language skills|langues parlees/,
+    answer: (c) => {
+      const langs = get(c.profile, "spokenLanguages");
+      if (!Array.isArray(langs) || !langs.length) return { needsUser: true, reason: "No languages in profile" };
+      return { value: langs.map((l) => (typeof l === "object" && l && !Array.isArray(l) ? `${l.language} (${l.level})` : String(l))).join(", ") };
+    } },
+];
+
+function dateAnswer(c: RuleContext, path: string, what: string): Answer {
+  const a = fromProfile(c, path, what);
+  return "value" in a ? { value: a.value, kind: "date" } : a;
+}

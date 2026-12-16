@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Test choices form</title>
+  <link rel="icon" href="data:," />
+  <style>
+    body { font: 15px system-ui, sans-serif; max-width: 720px; margin: 30px auto; }
+    .field, fieldset { margin: 12px 0; }
+    .styled input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  </style>
+</head>
+<body>
+<h1>Apply</h1>
+<form id="app">
+  <h2>About you</h2>
+  <div class="field"><label for="prefix">Prefix</label>
+    <select id="prefix"><option value="">Select…</option><option>Mr.</option><option>Mrs.</option><option>Ms.</option><option>Mx.</option></select></div>
+  <div class="field"><label for="country">Country</label>
+    <select id="country"><option value="">Select…</option><option value="US">United States</option><option value="CA">Canada</option></select></div>
+  <!-- options load only after a country is chosen -->
+  <div class="field"><label for="prov">Province</label><select id="prov"><option value="">Select…</option></select></div>
+  <div class="field"><label for="ptype">Phone Device Type</label>
+    <select id="ptype"><option value="">Select…</option><option>Home</option><option>Cell</option></select></div>
+  <div class="field"><label for="pcode">Country Phone Code</label>
+    <select id="pcode"><option value="">Select…</option><option>United States (+1)</option><option>Canada (+1)</option></select></div>
+  <div class="field"><label for="src">How did you hear about us?</label>
+    <select id="src"><option value="">Please Select</option><option>Corporate Website</option><option>Job Board</option><option>Social Media</option></select></div>
+  <div class="field" id="src2wrap" hidden><label for="src2">Source: which one?</label>
+    <select id="src2"><option value="">Please Select</option></select></div>
+  <div class="field"><label for="preset">Where did you hear about this job?</label>
+    <select id="preset"><option value="">Please Select</option><option selected>Indeed Organic</option><option>LinkedIn</option></select></div>
+
+  <h2>Eligibility</h2>
+  <fieldset><legend>Are you legally authorized to work in Canada?</legend>
+    <label><input type="radio" name="auth" value="1" /> Yes</label><label><input type="radio" name="auth" value="0" /> No</label></fieldset>
+  <fieldset><legend>Are you authorized to work in the United States?</legend>
+    <label><input type="radio" name="authus" value="1" /> Yes</label><label><input type="radio" name="authus" value="0" /> No</label></fieldset>
+  <fieldset><legend>Can you confirm you are legally able to work in Canada without sponsorship?</legend>
+    <label><input type="radio" name="nospons" value="1" /> Yes</label><label><input type="radio" name="nospons" value="0" /> No</label></fieldset>
+  <!-- no fieldset; hidden inputs with styled labels -->
+  <div class="field styled" id="sponsbox"><p>Will you now or in the future require sponsorship?</p>
+    <input type="radio" name="spons" id="sy" value="y" /><label for="sy">Yes, I will</label>
+    <input type="radio" name="spons" id="sn" value="n" /><label for="sn">No, I will not</label></div>
+  <fieldset><legend>Are you unable to work in Canada for any reason?</legend>
+    <label><input type="radio" name="neg" value="1" /> Yes</label><label><input type="radio" name="neg" value="0" /> No</label></fieldset>
+  <div class="field"><label for="reloc">Are you willing to relocate?</label>
+    <select id="reloc"><option value="">Select…</option><option>Yes</option><option>No</option></select></div>
+  <fieldset><legend>Have you previously worked for us?</legend>
+    <label><input type="radio" name="prev" value="1" /> Yes</label><label><input type="radio" name="prev" value="0" /> No</label></fieldset>
+  <fieldset><legend>Are you enrolled in a co-op program?</legend>
+    <label><input type="radio" name="coop" value="1" /> Yes</label><label><input type="radio" name="coop" value="0" /> No</label></fieldset>
+
+  <fieldset><legend>Can you travel up to 25% of the time?</legend>
+    <label><input type="radio" name="travel" value="1" /> Yes</label><label><input type="radio" name="travel" value="0" /> No</label></fieldset>
+
+  <h2>Voluntary self-identification</h2>
+  <div class="field"><label for="gender">Gender</label>
+    <select id="gender"><option value="">Select…</option><option>Female</option><option>Male</option><option>Non-binary</option><option>I don't wish to answer</option></select></div>
+  <fieldset><legend>Ethnicity (select all that apply)</legend>
+    <label><input type="checkbox" name="eth" value="sa" /> South Asian</label>
+    <label><input type="checkbox" name="eth" value="ea" /> East Asian</label>
+    <label><input type="checkbox" name="eth" value="de" /> Decline to self-identify</label></fieldset>
+
+  <h2>Education</h2>
+  <div id="edu"></div>
+  <button type="button" id="addedu">Add another education</button>
+  <div class="field"><label for="highest">Highest level of education completed</label>
+    <select id="highest"><option value="">Select…</option><option>High School Diploma</option><option>Bachelor's Degree</option></select></div>
+
+  <h2>Finish</h2>
+  <div class="field"><label><input type="checkbox" id="adult" /> I am 18 years of age or older</label></div>
+  <div class="field"><label><input type="checkbox" id="terms" required /> I agree to the terms and privacy policy</label></div>
+  <button type="submit">Submit</button>
+</form>
+<script>
+  const $ = (id) => document.getElementById(id);
+  window.submits = 0;
+  $("app").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+  $("country").addEventListener("change", () => setTimeout(() => {
+    $("prov").innerHTML = '<option value="">Select…</option><option value="ON">Ontario</option><option value="QC">Québec</option>';
+  }, 200));
+  $("src").addEventListener("change", (e) => { $("src2wrap").hidden = e.target.value !== "Social Media";
+    setTimeout(() => { $("src2").innerHTML = '<option value="">Please Select</option><option>Facebook</option><option>LinkedIn</option>'; }, 900); });
+  // React-style redraw: the group is replaced by a fresh copy after it's answered
+  document.addEventListener("change", (e) => {
+    if (e.target.name !== "prev") return;
+    const old = e.target.closest("fieldset"), copy = old.cloneNode(true);
+    old.replaceWith(copy);
+    copy.querySelector(`[value="${e.target.value}"]`).checked = true;
+  });
+  // ?dec adds a DEC option to the degree dropdown
+  const dec = location.search.includes("dec") ? "<option>College Diploma (DEC)</option>" : "";
+  const years = [2023, 2024, 2025, 2026, 2027, 2028, 2029].map((y) => `<option>${y}</option>`).join("");
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"].map((m) => `<option>${m}</option>`).join("");
+  let n = 0;
+  const addEdu = () => {
+    const i = n++;
+    const d = document.createElement("div");
+    d.innerHTML = `
+      <div class="field"><label for="school${i}">School</label><input id="school${i}" /></div>
+      <div class="field"><label for="degree${i}">Degree</label><select id="degree${i}"><option value="">Select…</option><option>High School Diploma</option>${dec}<option>Bachelor's Degree</option><option>Master's Degree</option></select></div>
+      <div class="field"><label for="gm${i}">Graduation month</label><select id="gm${i}"><option value="">Month</option>${months}</select></div>
+      <div class="field"><label for="gy${i}">Graduation year</label><select id="gy${i}"><option value="">Year</option>${years}</select></div>`;
+    $("edu").appendChild(d);
+  };
+  addEdu();
+  $("addedu").addEventListener("click", addEdu);
+</script>
+</body>
+</html>
