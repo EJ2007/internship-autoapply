@@ -1,5 +1,6 @@
 import { matchField } from "./match";
 import { get, str } from "./profile";
+import { segmentPart } from "./question";
 import type { RuleContext } from "./rules";
 import type { Field } from "./scan";
 import { normalize } from "./text";
@@ -32,7 +33,8 @@ export function planJobs(fields: Field[], ctx: RuleContext, valueOf: (f: Field) 
     if (("unmatched" in m ? m.section : m.rule.section) !== "experience") continue;
     if (!("unmatched" in m) && BLOCK_RULES.has(m.rule.id)) {
       // The same question again means the next job's block has started.
-      const key = `${m.rule.id}|${m.question}`;
+      // The month and year boxes of one date share a question but are one answer.
+      const key = `${m.rule.id}|${m.question}|${segmentPart(f.el) ?? ""}`;
       if (!blocks.length || seen.has(key)) {
         blocks.push({ fields: [], title: "", company: "" });
         seen = new Set();

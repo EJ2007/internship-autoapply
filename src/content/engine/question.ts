@@ -146,3 +146,75 @@ export function datePart(texts: QuestionText[]): "month" | "year" | null {
   }
   return null;
 }
+
+/** Month or year, read from the box itself: its hints, internal name, allowed range or "YYYY" cover. */
+export type DatePart = "month" | "day" | "year";
+
+export function elementDatePart(el: HTMLElement): DatePart | null {
+  const hints = ["placeholder", "aria-label", "aria-valuetext", "data-automation-id", "id", "name"]
+    .map((a) => el.getAttribute(a) ?? "")
+    .join(" ");
+  const cover = el.parentElement && el.parentElement.innerText.trim().length <= 6 ? el.parentElement.innerText : "";
+  for (const text of [hints, cover]) {
+    const t = text.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    const found = (
+      [["month", /\bmonth\b|\bmm\b|\bmois\b/], ["day", /\bday\b|\bdd\b|\bjour\b|\bjj\b/], ["year", /\byear\b|\byyyy\b|\bannee\b|\baaaa\b/]] as const
+    ).filter(([, re]) => re.test(t));
+    if (found.length === 1) return found[0][0];
+  }
+  const max = Number(el.getAttribute("aria-valuemax"));
+  if (max >= 1 && max <= 12) return "month";
+  if (max >= 28 && max <= 31) return "day";
+  if (max >= 1900) return "year";
+  return null;
+}
+
+const SEGMENT_GROUP = "[role='group'], fieldset, [data-automation-id*='dateInput' i], [data-automation-id*='dateWidget' i]";
+
+/**
+ * For a date split into small boxes (MM / DD / YYYY): which part this box is.
+ * Uses only each box's own markings, then its position, never the label the
+ * boxes share (that once made the year box get the month).
+ */
+/** The boxes of a date split into MM / DD / YYYY, in order, or null if el isn't one of them. */
+export function dateSegments(el: HTMLElement): { group: HTMLElement; segments: HTMLInputElement[] } | null {
+  const group = el.closest<HTMLElement>(SEGMENT_GROUP);
+  if (!group) return null;
+  const segments = Array.from(group.querySelectorAll<HTMLInputElement>("input")).filter((i) => ["text", "tel", "number", ""].includes(i.type));
+  if (segments.length < 2 || segments.length > 3 || !segments.includes(el as HTMLInputElement)) return null;
+  // Only real date boxes: Workday names them dateSection…, others are spin buttons or show MM / YYYY.
+  const marked = segments.every((s) => /datesection/i.test(s.getAttribute("data-automation-id") ?? "") || s.getAttribute("role") === "spinbutton");
+  const looks = /\b(MM|YYYY|AAAA)\b/.test(group.textContent ?? "") && segments.every((s) => elementDatePart(s) || s.getBoundingClientRect().width < 80);
+  return marked || looks ? { group, segments } : null;
+}
+
+export function segmentPart(el: HTMLElement): DatePart | null {
+  const group = el.closest(SEGMENT_GROUP);
+  const segments = group
+    ? Array.from(group.querySelectorAll<HTMLInputElement>("input")).filter((i) => ["text", "tel", "number", ""].includes(i.type))
+    : [];
+  if (segments.length < 2 || segments.length > 3 || !segments.includes(el as HTMLInputElement)) {
+    return el.getAttribute("role") === "spinbutton" ? elementDatePart(el) : null;
+  }
+  const own = segments.map(elementDatePart);
+  if (own.every(Boolean) && new Set(own).size === own.length) return own[segments.indexOf(el as HTMLInputElement)];
+  // By position, in the order the format shows ("MM/YYYY", "DD/MM/YYYY"…).
+  const format = (group!.textContent ?? "").toUpperCase().match(/\b(MM|DD|JJ|YYYY|AAAA)\b/g) ?? [];
+  const order: DatePart[] = format.map((f) => (f === "MM" ? "month" : f === "DD" || f === "JJ" ? "day" : "year"));
+  const fallback: DatePart[] = segments.length === 2 ? ["month", "year"] : ["month", "day", "year"];
+  const parts = order.length === segments.length && new Set(order).size === order.length ? order : fallback;
+  return parts[segments.indexOf(el as HTMLInputElement)];
+}
+
+/** The question for a split date: the group's own label ("From"), then the first box's texts. */
+export function dateQuestionTexts(group: HTMLElement, first: HTMLElement): QuestionText[] {
+  const out: QuestionText[] = [];
+  const name =
+    byIds(group.getAttribute("aria-labelledby")) ||
+    cleanText(group.getAttribute("aria-label")) ||
+    textOf(group.querySelector("legend")) ||
+    textOf(group.closest("[data-automation-id^='formField']")?.querySelector("label") ?? null);
+  if (name) out.push({ text: name, strength: "strong" });
+  for (const t of questionTexts(first)) if (!out.some((o) => o.text === t.text)) out.push(t);
+  return out;
+}

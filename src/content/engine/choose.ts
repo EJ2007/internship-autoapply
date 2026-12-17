@@ -11,7 +11,7 @@ export interface Choice {
   selected: boolean;
 }
 
-const PLACEHOLDER = /^(please )?(select|choose|pick|selectionnez|choisir|choisissez)\b|^(none selected|no selection)$/;
+export const PLACEHOLDER = /^(please )?(select|choose|pick|selectionnez|choisir|choisissez)\b|^(none selected|no selection)$/;
 const DECLINE =
   /prefer not|decline|(do not|don t) (wish|want)|not to (say|answer|disclose|specify|identify)|choose not|rather not|prefere ne pas/;
 

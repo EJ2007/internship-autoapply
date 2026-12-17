@@ -1,4 +1,4 @@
-import type { FoundVia, Profile } from "../../shared/types";
+import type { FoundVia, LearnedAnswer, Profile } from "../../shared/types";
 import { ASK_PER_APPLICATION, get, str, USE_JOB_LOCATION, variants } from "./profile";
 import { normalize } from "./text";
 
@@ -9,6 +9,8 @@ export interface RuleContext {
   eduIndex?: number;
   /** Which job the current work experience block is for. */
   jobIndex?: number;
+  /** Extra feature: answers the user saved on earlier forms. Leave out to turn it off. */
+  learned?: LearnedAnswer[];
 }
 
 /**
@@ -93,8 +95,8 @@ function genderAnswer(ctx: RuleContext): Answer {
 
 const askUser = (reason: string): Answer => ({ needsUser: true, reason });
 
-const US = /\b(united states|usa|u s a?|us)\b/;
-const ELSEWHERE = /\b(united kingdom|uk|europe|european|eu|australia|india|france|germany|mexico|singapore)\b/;
+export const US = /\b(united states|usa|u s a?|us)\b/;
+export const ELSEWHERE = /\b(united kingdom|uk|europe|european|eu|australia|india|france|germany|mexico|singapore)\b/;
 
 /** "Are you authorized to work…", including the "…without sponsorship" wording. */
 function workAuthorization(ctx: RuleContext, q: string): Answer {
@@ -146,7 +148,7 @@ function cityAnswer(ctx: RuleContext, path: string, what: string): Answer {
   return { ...a, options: [...(a.options ?? []), ...places], search: cities[0] };
 }
 
-const FOUND_VIA_FALLBACKS: Record<FoundVia, string[]> = {
+export const FOUND_VIA_FALLBACKS: Record<FoundVia, string[]> = {
   LinkedIn: ["Social Media", "Social Network", "Job Board", "Online Job Board", "Job Site", "Internet"],
   Indeed: ["Job Board", "Online Job Board", "Job Site", "Job Posting", "Internet"],
   Jobright: ["Job Board", "Online Job Board", "Job Site", "Job Posting", "Internet"],

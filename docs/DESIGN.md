@@ -30,7 +30,7 @@ site adapters are added later only for sites that repeatedly break (likely Workd
 2. **Identify** — build a "question text" per field from `<label>`, `aria-label`,
    `aria-labelledby`, placeholder, nearby text/legend, and `name`/`id`. Normalize
    and match against profile keys via synonym lists (English + French).
-   Learned answers (see below) will be checked first (planned).
+   Saved answers (see below) fill what the rules leave open.
 3. **Fill** by control type:
    - text / email / tel / number / date / textarea
    - native `<select>` — fuzzy-match option text against value + aliases
@@ -41,13 +41,25 @@ site adapters are added later only for sites that repeatedly break (likely Workd
    - Values set via native setters + `input` / `change` / `blur` events so
      React/Vue/Angular forms register them.
    - File inputs are skipped.
+   - Every text value is checked after filling. If the page undid it, the value
+     is typed one key at a time (dates also digits-only, for masks that add "/");
+     if it still didn't stick, the box is emptied and marked red.
+   - Date inputs hidden behind a styled "MM / YYYY" cover, or read-only date boxes
+     with a calendar, are filled like the rest; the cover is what gets outlined.
 4. **Highlight** — green = filled, yellow = low-confidence, red = unfilled.
    Drawn as overlays inside the extension's own shadow DOM; the site's inputs are
    never restyled or modified beyond their values. Nothing is submitted to the employer.
 5. **Report panel** — after each fill: "Filled 18 of 22 fields", with a list of
    skipped/uncertain fields; clicking one scrolls to and focuses it.
-6. **Learn** (planned) — when the user fills a yellow/red field, save
-   `normalized question → answer` and reuse it on any site afterwards.
+6. **Saved answers (extra feature, on/off in settings)** — after the user answers a
+   red / yellow field, a card asks "Save your answer for next time?" (Yes / No).
+   Yes shows keywords suggested from the question (filler words removed) to edit,
+   then Save. Later questions containing all the keywords get the answer, marked
+   yellow; saved answers only fill what the rules couldn't answer or only guessed.
+   Never offered: essays, "How did you hear", salary, preferred location, GPA,
+   per-school / per-job fields, signatures, dates of signing, agreements.
+   Code: `engine/learn.ts`, `savePrompt.ts` and one block in `content.ts`; with the
+   switch off (or that code removed) filling is unchanged.
 
 ## "How did you hear about us?" selector
 
@@ -79,7 +91,7 @@ user's résumé plus a Q&A session.
 - Work authorization, sponsorship, relocation, availability / start date, term length
 - Links: LinkedIn, GitHub, portfolio
 - Optional EEO / demographic answers (incl. "prefer not to say" defaults)
-- Learned answers list (view / edit / delete)
+- Saved answers list (edit keywords / delete)
 
 **Education entries** are listed most-important first. The first entry is always
 filled (and is the one used when a form has room for only one school). Entries
@@ -111,7 +123,7 @@ Fields that need searching store a search term and accepted variants, e.g.
 4. Custom / searchable dropdowns
 5. Report panel ("Filled X of Y")
 6. Work experience sections
-7. Learning from corrections
+7. Saved answers (extra feature)
 8. Multi-page fill session
 9. Test on real application URLs; add site adapters where needed
 

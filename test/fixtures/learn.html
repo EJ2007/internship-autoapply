@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Learning</title></head>
+<body>
+<form id="app">
+  <h2>A few more questions</h2>
+  <p><label for="sn">McGill student ID number</label><input id="sn" /></p>
+  <fieldset><legend>Do you hold a valid passport?</legend>
+    <label><input type="radio" name="pp" value="y" /> Yes</label><label><input type="radio" name="pp" value="n" /> No</label></fieldset>
+  <p><label for="team">Which team interests you most?</label>
+    <select id="team"><option value="">Select…</option><option>Data</option><option>Platform</option><option>Mobile</option></select></p>
+  <fieldset><legend>Which programming areas have you used?</legend>
+    <label><input type="checkbox" name="ar" value="emb" /> Embedded</label>
+    <label><input type="checkbox" name="ar" value="web" /> Web</label>
+    <label><input type="checkbox" name="ar" value="ml" /> Machine learning</label></fieldset>
+  <p><label for="hear">How did you hear about us?</label><input id="hear" /></p>
+  <p><label for="why">Why do you want to join us?</label><textarea id="why"></textarea></p>
+  <p><label for="today">Today's date</label><input id="today" /></p>
+  <p><label><input type="checkbox" id="ok" required /> I agree to the terms</label></p>
+  <button type="button" id="next">Next</button>
+</form>
+<script>
+  // ?v2: the same questions, worded differently
+  if (location.search.includes("v2")) {
+    const legends = document.querySelectorAll("legend");
+    legends[0].textContent = "Do you currently have a passport?";
+    legends[1].textContent = "What programming areas do you know?";
+    document.querySelector("label[for=sn]").textContent = "Student number";
+  }
+</script>
+</body>
+</html>

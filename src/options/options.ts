@@ -1,4 +1,4 @@
-import { getLearnedAnswers, getProfile, saveLearnedAnswers, saveProfile } from "../shared/storage";
+import { getLearnedAnswers, getProfile, getSettings, saveLearnedAnswers, saveProfile, saveSettings } from "../shared/storage";
 import type { Json, JsonObject, LearnedAnswer, Profile } from "../shared/types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,6 +12,7 @@ const els = {
   empty: $("empty"),
   profile: $("profile"),
   learned: $("learned"),
+  savedToggle: $<HTMLInputElement>("saved-toggle"),
 };
 
 /** Working copy edited in place by the form; saved on "Save". */
@@ -191,20 +192,36 @@ async function renderLearned() {
   if (!list.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "Nothing learned yet. Fields you fill in yourself will show up here.";
+    empty.textContent = "No saved answers yet. When you answer a question yourself, the extension offers to save it.";
     els.learned.appendChild(empty);
     return;
   }
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Question</th><th>Answer</th><th>Learned on</th><th></th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>Question</th><th>Keywords (all must appear)</th><th>Answer</th><th>Saved on</th><th></th></tr></thead>";
   const tbody = document.createElement("tbody");
   list.forEach((a: LearnedAnswer, i) => {
     const tr = document.createElement("tr");
-    for (const text of [a.originalQuestion, a.answer, a.source]) {
+    const cell = (text: string) => {
       const td = document.createElement("td");
       td.textContent = text;
       tr.appendChild(td);
-    }
+    };
+    cell(a.originalQuestion);
+    const kwTd = document.createElement("td");
+    const kw = document.createElement("input");
+    kw.type = "text";
+    kw.value = (a.keywords?.length ? a.keywords : [a.question]).join(", ");
+    kw.onchange = async () => {
+      const words = [...new Set(kw.value.split(/[,;]/).map((w) => normalizeKeyword(w)).filter(Boolean))];
+      if (!words.length) return void (kw.value = (a.keywords ?? [a.question]).join(", "));
+      a.keywords = words;
+      kw.value = words.join(", ");
+      await saveLearnedAnswers(list);
+    };
+    kwTd.appendChild(kw);
+    tr.appendChild(kwTd);
+    cell(a.answer);
+    cell(a.source);
     const td = document.createElement("td");
     const del = document.createElement("button");
     del.className = "small danger";
@@ -221,6 +238,13 @@ async function renderLearned() {
   table.appendChild(tbody);
   els.learned.appendChild(table);
 }
+
+/** Same normalization the page uses: lowercase, no accents or punctuation. */
+function normalizeKeyword(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+els.savedToggle.onchange = () => void saveSettings({ savedAnswers: els.savedToggle.checked });
 
 // ---------- toolbar ----------
 
@@ -285,4 +309,5 @@ window.addEventListener("beforeunload", (e) => {
   draft = await getProfile();
   renderProfile();
   renderLearned();
+  els.savedToggle.checked = (await getSettings()).savedAnswers;
 })();

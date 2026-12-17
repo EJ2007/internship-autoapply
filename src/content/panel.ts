@@ -37,6 +37,7 @@ select { font: inherit; padding: 3px 6px; border: 1px solid #d4d4d8; border-radi
 }
 .fill:hover { background: #1d4ed8; }
 .status { margin-top: 8px; color: #52525b; min-height: 1.4em; }
+.note { margin-top: 4px; font-size: 12px; color: #15803d; }
 .list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .item {
   display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; background: none;
@@ -56,6 +57,8 @@ export class Panel {
   private statusEl: HTMLElement;
   private select: HTMLSelectElement;
   private listEl: HTMLElement;
+  private noteEl: HTMLElement;
+  private noteTimer = 0;
   private report: Pick<FillReport, "filled" | "total"> | null = null;
   private items: AttentionItem[] = [];
 
@@ -79,6 +82,7 @@ export class Panel {
           </label>
           <button class="fill">Fill this page</button>
           <div class="status" role="status"></div>
+          <div class="note" hidden></div>
           <ul class="list"></ul>
         </div>
       </div>`;
@@ -87,6 +91,7 @@ export class Panel {
     this.panel = root.querySelector(".panel")!;
     this.statusEl = root.querySelector(".status")!;
     this.listEl = root.querySelector(".list")!;
+    this.noteEl = root.querySelector(".note")!;
     this.select = root.querySelector("select")!;
     this.select.value = foundVia;
 
@@ -142,9 +147,18 @@ export class Panel {
     this.statusEl.textContent = text;
   }
 
+  /** A short message under the status, e.g. "Saved your answer for next time". */
+  note(text: string) {
+    this.noteEl.textContent = text;
+    this.noteEl.hidden = false;
+    clearTimeout(this.noteTimer);
+    this.noteTimer = window.setTimeout(() => (this.noteEl.hidden = true), 6000);
+  }
+
   /** "Filled 18 of 22 fields" plus a clickable list of what's left. */
   showReport(r: FillReport) {
     this.report = { filled: r.filled, total: r.total };
+    if (r.learnedUsed) this.note(`Used ${r.learnedUsed} of your saved answer${r.learnedUsed === 1 ? "" : "s"} (yellow)`);
     // Red first: those are the ones that must be answered.
     this.items = [...r.attention].sort((a, b) => Number(a.status === "uncertain") - Number(b.status === "uncertain"));
     this.render();

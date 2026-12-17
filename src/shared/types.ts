@@ -8,10 +8,15 @@ export type JsonObject = { [key: string]: Json };
  */
 export type Profile = JsonObject;
 
-/** A question the user answered by hand, remembered for future forms. */
+/**
+ * An answer the user chose to save (optional "saved answers" feature).
+ * It's reused for any later question containing all of its keywords.
+ */
 export interface LearnedAnswer {
-  /** Normalized question text, used as the lookup key. */
+  /** Normalized question text where it was saved. */
   question: string;
+  /** Normalized words or phrases; a question must contain every one. Older entries may lack them. */
+  keywords?: string[];
   /** Question text exactly as it appeared on the first site. */
   originalQuestion: string;
   answer: string;
@@ -25,9 +30,11 @@ export type FoundVia = (typeof FOUND_VIA_OPTIONS)[number];
 
 export interface Settings {
   foundVia: FoundVia;
+  /** Extra feature: offer to save answers the user gives, and reuse saved ones. */
+  savedAnswers: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { foundVia: "LinkedIn" };
+export const DEFAULT_SETTINGS: Settings = { foundVia: "LinkedIn", savedAnswers: true };
 
 /** Messages exchanged between content script, background and options page. */
 export type Message = { type: "toggle-panel" } | { type: "open-options" } | { type: "fill" };

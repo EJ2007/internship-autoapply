@@ -1,11 +1,12 @@
 import { comboOffers, comboValue, fillCombobox } from "./combobox";
 import { choicesOf, chooseOption, isPlaceholder } from "./choose";
 import { OTHER_JOB, planJobs } from "./experience";
-import { formatDate, formatNumber, setNativeValue } from "./fill";
+import { answerOf, describeKeywords, findSaved, isLearnable, learnKey, LEARNED_RULE, SEPARATOR } from "./learn";
+import { fillAndCheck, fillDateParts, formatDate, formatNumber, segmentValues, shownValue } from "./fill";
 import type { Highlighter } from "./highlight";
 import { matchField, sectionOf, type Match } from "./match";
 import { get, variants } from "./profile";
-import { datePart, displayLabel } from "./question";
+import { datePart, displayLabel, elementDatePart, segmentPart } from "./question";
 import type { RuleContext } from "./rules";
 import { isVisible, scanFields, type Field } from "./scan";
 import { normalize } from "./text";
@@ -28,6 +29,15 @@ export interface AttentionItem {
   target: HTMLElement;
 }
 
+/** A field whose answer the user is expected to give, watched so it can be remembered. */
+export interface Learnable {
+  field: Field;
+  key: string;
+  label: string;
+  /** What we put there ourselves, if anything: only a different answer is saved. */
+  ours: string;
+}
+
 export interface FillReport {
   /** Fields counted in "Filled X of Y" (excludes optional fields deliberately left blank). */
   total: number;
@@ -37,6 +47,9 @@ export interface FillReport {
   items: ReportItem[];
   /** Fields for the user to look at, in page order. */
   attention: AttentionItem[];
+  learnable: Learnable[];
+  /** How many fields were answered from saved answers. */
+  learnedUsed: number;
 }
 
 type Outcome = Omit<ReportItem, "label">;
@@ -45,7 +58,7 @@ const MAX_PASSES = 7;
 const SETTLE_MS = 500;
 const CHOICE_PAUSE_MS = 150;
 /** Agreements are the user's to make, never ours. */
-const CONSENT = /\b(agree|consent|certify|acknowledge|accept|confirm|attest|declare|terms|privacy|subscribe|newsletter|alerts?)\b/;
+export const CONSENT = /\b(agree|consent|certify|acknowledge|accept|confirm|attest|declare|terms|privacy|subscribe|newsletter|alerts?)\b/;
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,7 +69,11 @@ function currentValue(f: Field): string {
     return !o || isPlaceholder(o.text, o.value) ? "" : o.text;
   }
   if (f.kind === "combobox") return comboValue(f.el);
-  return (f.el as HTMLInputElement).value?.trim() ?? "";
+  if (f.segments) {
+    const shown = segmentValues(f.segments);
+    return shown.some(Boolean) ? shown.join("/") : "";
+  }
+  return shownValue(f.el as HTMLInputElement);
 }
 
 /**
@@ -104,7 +121,29 @@ function ruleOf(f: Field, ctx: RuleContext): string | null {
 }
 
 /** A value is already there: keep it, but point out choices that disagree with the profile. */
+/** What each box of a split date should hold, from an ISO date ("2026-09" -> ["09", "2026"]). */
+function partValues(f: Field, iso: string): { values: string[]; noDay: boolean } | null {
+  const d = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(iso);
+  if (!d || !f.segments) return null;
+  let noDay = false;
+  const values = f.segments.map((s) => {
+    const part = segmentPart(s);
+    if (part === "year") return d[1];
+    if (part === "day") return (noDay = !d[3]), d[3] ?? "01";
+    return d[2];
+  });
+  return { values, noDay };
+}
+
 function reviewExisting(f: Field, m: Match | null): Outcome {
+  // A split date that's already filled but differs from the profile (e.g. a wrong 2009).
+  if (f.kind === "dateparts" && m && "value" in m.answer) {
+    const want = partValues(f, m.answer.value);
+    const shown = segmentValues(f.segments!);
+    if (want && shown.some((v, i) => v && Number(v) !== Number(want.values[i]))) {
+      return { status: "uncertain", ruleId: m.rule.id, reason: `Already set to ${shown.join("/")}, your profile says ${want.values.join("/")}` };
+    }
+  }
   if (m && "value" in m.answer && (f.kind === "select" || f.kind === "radio")) {
     const choices = choicesOf(f);
     const ours = chooseOption(choices, m.answer);
@@ -143,6 +182,14 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
   }
   if (!m) return f.kind === "checkboxes" ? skip(unmatchedReason) : needs(unmatchedReason);
 
+  if (ruleId === "learned" && "value" in m.answer && f.kind === "checkboxes") {
+    const wanted = m.answer.value.split(SEPARATOR);
+    const hits = wanted.map((w) => chooseOption(choicesOf(f), { value: w, strict: true }));
+    if (hits.some((h) => !h?.sure)) return needs("Your saved answer isn't offered here");
+    for (const h of hits) h!.choice.pick();
+    return { status: "uncertain", ruleId, value: m.answer.value, reason: m.answer.unsure };
+  }
+
   const a = m.answer;
   if ("needsUser" in a) return needs(a.reason);
   if ("blank" in a) return skip(a.reason);
@@ -150,7 +197,13 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
   let value = a.value;
   let check = a.unsure ?? (m.strength === "weak" ? "Guessed from nearby text, please check" : undefined);
 
-  if (f.kind === "combobox") {
+  if (f.kind === "dateparts") {
+    const want = partValues(f, value);
+    if (!want) return needs("Please pick this date");
+    if (!(await fillDateParts(f.segments!, want.values))) return needs("The box didn't take the date: please check it");
+    value = want.values.join("/");
+    if (want.noDay) check ??= "Your profile has no exact day, used the 1st";
+  } else if (f.kind === "combobox") {
     const r = await fillCombobox(f.el, a);
     if ("failed" in r) return needs(r.failed);
     value = r.value;
@@ -166,9 +219,12 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
     const input = f.el as HTMLInputElement | HTMLTextAreaElement;
     if (a.kind === "date" || f.kind === "date") {
       const iso = /^(\d{4})-(\d{2})(-\d{2})?$/.exec(value);
-      const part = f.kind === "text" ? datePart(f.texts) : null;
-      if (iso && part) value = part === "month" ? iso[2] : iso[1];
-      else value = formatDate(value, input);
+      // A box of a split date goes by its own markings first; a lone box by its label.
+      const part = f.kind === "text" ? (segmentPart(f.el) ?? datePart(f.texts) ?? elementDatePart(f.el)) : null;
+      if (iso && part) {
+        value = part === "month" ? iso[2] : part === "year" ? iso[1] : (iso[3]?.slice(1) ?? "01");
+        if (part === "day" && !iso[3]) check ??= "Your profile has no exact day, used the 1st";
+      } else value = formatDate(value, input);
       if (iso && !iso[3] && /\d{4}\D\d{2}\D\d{2}|\d{2}\D\d{2}\D\d{4}/.test(value)) check ??= "Your profile has no exact day, used the 1st";
     }
     if (input instanceof HTMLInputElement && input.type === "number") value = formatNumber(value);
@@ -178,12 +234,15 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
       value = cut.slice(0, cut.lastIndexOf(". ") + 1) || cut.slice(0, cut.lastIndexOf(" "));
       check = `Shortened to fit ${input.maxLength} characters, please check`;
     }
-    setNativeValue(input, value);
+    const isDate = a.kind === "date" || f.kind === "date";
+    if (!(await fillAndCheck(input, value, isDate))) {
+      return needs(isDate ? "The box didn't take the date: please pick it" : "The box didn't take the answer: please type it");
+    }
   }
   return check ? { status: "uncertain", reason: check, ruleId, value } : { status: "filled", ruleId, value };
 }
 
-const ADD_BUTTON = {
+export const ADD_BUTTON = {
   education: /^add( an| another)? (education|school|degree)( entry)?$/,
   experience: /^add( an?| another| more| new)? ((work|professional|employment) )?(experience|job|employment|position|employer|history)( history| entry)?$/,
 };
@@ -214,7 +273,7 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
   hl.clear();
   /** What we did to each field, so later passes don't mistake our values for existing ones. */
   const done = new Map<string, Outcome>();
-  let results: { field: Field; outcome: Outcome }[] = [];
+  let results: { field: Field; outcome: Outcome; inJobBlock: boolean }[] = [];
   let addedEducation = false;
   let quiet = 0;
   let maxPasses = MAX_PASSES;
@@ -254,10 +313,18 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
         extraBlock = !get(ctx.profile, `experience.${job}`);
         m = matchField(field, { ...ctx, jobIndex: job });
       }
+      // Saved answers (extra feature) fill only what the rules couldn't answer or only guessed.
+      const key = job === undefined ? learnKey(field) : null;
+      const unsure = "unmatched" in m || "needsUser" in m.answer || m.strength === "weak" || ("value" in m.answer && !!m.answer.unsure);
+      const saved = ctx.learned && key && unsure && isLearnable(field, "unmatched" in m ? undefined : m.rule.id, false) ? findSaved(ctx.learned, key) : null;
+      if (saved && key) {
+        const reason = `Your saved answer (${describeKeywords(saved)}), please check`;
+        m = { rule: LEARNED_RULE, answer: { value: saved.answer, strict: true, unsure: reason }, strength: "strong", question: key };
+      }
       const match = "unmatched" in m || job === OTHER_JOB ? null : m;
 
-      const key = keyOf(field);
-      const before = done.get(key);
+      const doneKey = keyOf(field);
+      const before = done.get(doneKey);
       const hasValue = currentValue(field) !== "";
       let outcome: Outcome;
       if (hasValue) {
@@ -276,8 +343,8 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
           if (field.kind === "select" || field.kind === "combobox" || field.group) await wait(CHOICE_PAUSE_MS);
         }
       }
-      done.set(key, outcome);
-      results.push({ field, outcome });
+      done.set(doneKey, outcome);
+      results.push({ field, outcome, inJobBlock: job !== undefined });
     }
 
     if (!changed && !addedEducation && sawDegree && blocks.index === 0) {
@@ -304,9 +371,16 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
     await wait(changed ? SETTLE_MS : SETTLE_MS * 2);
   }
 
-  const report: FillReport = { total: 0, filled: 0, uncertain: 0, needsUser: 0, items: [], attention: [] };
-  for (const { field, outcome } of results) {
+  const report: FillReport = { total: 0, filled: 0, uncertain: 0, needsUser: 0, items: [], attention: [], learnable: [], learnedUsed: 0 };
+  for (const { field, outcome, inJobBlock } of results) {
     const { status } = outcome;
+    if (outcome.ruleId === "learned" && outcome.value !== undefined && status !== "already-filled") report.learnedUsed++;
+    const key = learnKey(field);
+    // Optional "select all that apply" groups are skipped rather than red, but worth remembering too.
+    const open = status === "needs-user" || status === "uncertain" || (status === "skipped" && field.kind === "checkboxes" && !outcome.ruleId);
+    if (open && key && isLearnable(field, outcome.ruleId, inJobBlock)) {
+      report.learnable.push({ field, key, label: displayLabel(field.texts), ours: status === "uncertain" ? answerOf(field) : "" });
+    }
     report.items.push({ label: displayLabel(field.texts), ...outcome });
     if (status === "skipped") continue;
     report.total++;

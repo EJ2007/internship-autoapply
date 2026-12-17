@@ -10,7 +10,11 @@ import { cleanText, normalize } from "./text";
  * way a person would: open, read the options, type to search, click one.
  */
 const CONTROLS = "input:not([type=hidden]), select, textarea, [role='combobox'], button[aria-haspopup='listbox']";
-const SELECTED_VALUE = "[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value']";
+const SELECTED_VALUE =
+  "[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value'], [data-automation-id='selectedItem']";
+/** Workday draws options without role="option". */
+const WORKDAY_OPTION = "[data-automation-id='promptOption'], [data-automation-id='promptLeafNode']";
+const ENTER_AFTER_MS = 900;
 const NOT_AN_OPTION = /^(create|add|use) |^(no (options|results|matches)|loading|searching|type to search)/;
 
 const OPEN_MS = 1500;
@@ -63,7 +67,17 @@ function visibleOptions(el: HTMLElement, search: HTMLElement): HTMLElement[] {
       if (options.length) return options;
     }
   }
-  return Array.from(document.querySelectorAll<HTMLElement>("[role='option']")).filter(shown);
+  const options = Array.from(document.querySelectorAll<HTMLElement>("[role='option']")).filter(shown);
+  if (options.length) return options;
+  // Not the chosen-answer tags, which use the same markup.
+  return Array.from(document.querySelectorAll<HTMLElement>(WORKDAY_OPTION)).filter((o) => shown(o) && !o.closest(SELECTED_VALUE));
+}
+
+function pressEnter(el: HTMLElement) {
+  const init = { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true };
+  el.dispatchEvent(new KeyboardEvent("keydown", init));
+  el.dispatchEvent(new KeyboardEvent("keypress", init));
+  el.dispatchEvent(new KeyboardEvent("keyup", init));
 }
 
 function mouse(el: HTMLElement, ...types: string[]) {
@@ -136,8 +150,16 @@ export type ComboResult = { value: string; sure: boolean } | { failed: string };
 async function searchResult(el: HTMLElement, search: HTMLElement, a: Wanted, sureOnly: boolean) {
   let last = "";
   let stable = 0;
+  let pressed = false;
   for (let t = 0; t < SEARCH_MS; t += POLL_MS) {
     await wait(POLL_MS);
+    // Some lists (Workday) only search when Enter is pressed.
+    if (!pressed && t >= ENTER_AFTER_MS && !visibleOptions(el, search).length) {
+      pressed = true;
+      pressEnter(search);
+      stable = 0;
+      continue;
+    }
     const choices = toChoices(visibleOptions(el, search));
     const now = choices.map((c) => c.text).join("|");
     stable = now === last ? stable + 1 : 0;

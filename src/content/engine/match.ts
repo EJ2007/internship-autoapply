@@ -9,8 +9,10 @@ export type Section = "education" | "experience" | null;
 const HEADING = "h1, h2, h3, h4, h5, h6, legend, [role='heading']";
 
 /** Headings inside a block that don't start a new topic: "From", "End date", "2". */
-const MINOR_HEADING = /^(from|to|dates?|start( date)?|end( date)?|(entry )?\d+)$/;
-const QUESTION_HEADING = /\?\s*\*?\s*$|^(do|did|have|has|are|is|how|what|which|why|can|will)\b|\byears of\b/i;
+export const EXPERIENCE_HEADING = /^(job|position|employer) \d+$|\b(experience|employment|work history|emplois?|professional history)\b/;
+export const EDUCATION_HEADING = /\b(education|academic|school|etudes|formation)\b/;
+export const MINOR_HEADING = /^(from|to|dates?|start( date)?|end( date)?|(entry )?\d+)$/;
+export const QUESTION_HEADING = /\?\s*\*?\s*$|^(do|did|have|has|are|is|how|what|which|why|can|will)\b|\byears of\b/i;
 
 /** The text of the nearest heading above a field. */
 function headingOf(el: HTMLElement): string {
@@ -37,9 +39,8 @@ export function sectionOf(el: HTMLElement): Section {
   const heading = headingOf(el);
   const t = normalize(heading);
   if (QUESTION_HEADING.test(heading)) return null;
-  if (/^(job|position|employer) \d+$/.test(t)) return "experience";
-  if (/\b(experience|employment|work history|emplois?|professional history)\b/.test(t)) return "experience";
-  if (/\b(education|academic|school|etudes|formation)\b/.test(t)) return "education";
+  if (EXPERIENCE_HEADING.test(t)) return "experience";
+  if (EDUCATION_HEADING.test(t)) return "education";
   return null; // the nearest heading is about something else
 }
 

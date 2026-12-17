@@ -5,10 +5,10 @@ import type { Answer, Rule, RuleContext } from "./rules";
  * Questions about someone other than the applicant. Checked before every other
  * rule, so "Co-op advisor email" never gets the applicant's own email.
  */
-const ADVISOR = /\bco ?op\b.*\b(advis[eo]r|coordinator|conseill\w+)\b|\b(advis[eo]r|coordinator|conseill\w+)\b.*\bco ?op\b/;
-const PERSON =
+export const ADVISOR = /\bco ?op\b.*\b(advis[eo]r|coordinator|conseill\w+)\b|\b(advis[eo]r|coordinator|conseill\w+)\b.*\bco ?op\b/;
+export const PERSON =
   /\b(advis[eo]r|coordinator|supervisor|manager|references?|referee|referr(er|al|ed by)|who referred|emergency contact|next of kin|parent|guardian|spouse)\b/;
-const DETAIL = /\b(name|e ?mail|courriel|phone|telephone|mobile|contact|address)\b/;
+export const DETAIL = /\b(name|e ?mail|courriel|phone|telephone|mobile|contact|address)\b/;
 
 const needsUser = (reason: string): Answer => ({ needsUser: true, reason });
 

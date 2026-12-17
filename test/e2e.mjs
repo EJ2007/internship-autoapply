@@ -320,6 +320,145 @@ try {
     for (const id of ["ap", "ac", "ec", "rn", "re"]) assert.equal(await val(id), "", id);
   });
 
+  // ---------- saved answers (extra feature) ----------
+  const cdpL = await context.newCDPSession(page);
+  /** Elements inside the closed "save your answer" card. */
+  const inCard = async (selector) => {
+    const { root } = await cdpL.send("DOM.getDocument", { depth: -1, pierce: true });
+    const find = (n) => (n.nodeName === "AUTOAPPLY-SAVE" ? n.shadowRoots?.[0] : (n.children ?? []).map(find).find(Boolean));
+    const shadow = find(root);
+    if (!shadow) return [];
+    const { nodeIds } = await cdpL.send("DOM.querySelectorAll", { nodeId: shadow.nodeId, selector });
+    return Promise.all(nodeIds.map(async (nodeId) => {
+      const { object } = await cdpL.send("DOM.resolveNode", { nodeId });
+      const call = (fn) => cdpL.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: fn, returnByValue: true }).then((r) => r.result.value);
+      return { text: await call("function(){return this.isConnected ? this.innerText : ''}"), call };
+    }));
+  };
+  const cardText = async () => (await inCard(".card"))[0]?.text ?? "";
+  const press = async (sel) => (await inCard(sel))[0].call("function(){this.click()}");
+  const answerThen = async (act) => { await act(); await page.click("h2"); await page.waitForTimeout(800); };
+  const saveWith = async (keywords) => {
+    await press(".yes");
+    if (keywords !== undefined) await (await inCard("#kw"))[0].call(`function(){this.value=${JSON.stringify(keywords)}}`);
+    await press(".save");
+    await page.waitForTimeout(1200);
+  };
+  const stored = () => worker.evaluate(async () => (await chrome.storage.local.get("learnedAnswers")).learnedAnswers ?? []);
+
+  await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "Other", savedAnswers: true }, learnedAnswers: [] }));
+  await page.goto(`${base}/learn.html`);
+  await fill();
+  await answerThen(() => page.fill("#sn", "260999999"));
+  await check("answering a red question asks before saving; No saves nothing", async () => {
+    const t = await cardText();
+    assert.match(t, /Save your answer for next time\?/);
+    assert.match(t, /McGill student ID number/);
+    assert.match(t, /260999999/);
+    await press(".no");
+    await page.waitForTimeout(300);
+    assert.equal(await cardText(), "");
+    assert.deepEqual(await stored(), []);
+  });
+  await answerThen(() => page.check("input[name=pp][value=y]"));
+  await check("Yes shows suggested keywords you can change, Save stores them", async () => {
+    await press(".yes");
+    const kw = await (await inCard("#kw"))[0].call("function(){return this.value}");
+    assert.equal(kw, "hold, valid, passport");
+    await (await inCard("#kw"))[0].call("function(){this.value='passport'}");
+    await press(".save");
+    await page.waitForTimeout(1200);
+    const [a] = await stored();
+    assert.deepEqual([a.keywords, a.answer], [["passport"], "Yes"]);
+  });
+  await answerThen(() => page.selectOption("#team", "Platform"));
+  await saveWith();
+  await answerThen(async () => { await page.check("input[name=ar][value=emb]"); await page.check("input[name=ar][value=ml]"); });
+  await saveWith("programming areas");
+  await answerThen(async () => {
+    await page.fill("#hear", "A friend");
+    await page.fill("#why", "Because");
+    await page.fill("#today", "2026-12-17");
+    await page.check("#ok");
+  });
+  await check("per-application answers, essays, dates and agreements are never offered", async () => {
+    assert.equal(await cardText(), "");
+    assert.deepEqual((await stored()).map((a) => a.answer), ["Yes", "Platform", "Embedded | Machine learning"]);
+  });
+
+  await page.goto(`${base}/learn.html?v2`);
+  const rL2 = await fill();
+  await check("saved answers fill differently worded questions, marked yellow", async () => {
+    assert.equal(await radio("pp"), "y");
+    assert.equal(await val("team"), "Platform");
+    assert.deepEqual(await page.$$eval("input[name=ar]:checked", (l) => l.map((e) => e.value)), ["emb", "ml"]);
+    assert.equal(await val("sn"), "", "declined answer isn't used");
+    assert.equal(rL2.learnedUsed, 3);
+    assert.equal(item(rL2, "Do you currently have")?.status, "uncertain");
+  });
+
+  await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "Other", savedAnswers: false } }));
+  await page.goto(`${base}/learn.html?v2`);
+  const rL3 = await fill();
+  await answerThen(() => page.fill("#sn", "1"));
+  await check("switched off: saved answers unused and nothing is offered", async () => {
+    assert.equal(await radio("pp"), null);
+    assert.equal(rL3.learnedUsed, 0);
+    assert.equal(await cardText(), "");
+  });
+  await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "LinkedIn", savedAnswers: true }, learnedAnswers: [] }));
+
+  // ---------- date boxes ----------
+  for (const [v, desc] of [["wd", "Workday-style month / year segments"], ["wd-shared", "segments sharing a label that says month"], ["wd-plain", "segments with no markings (by position)"], ["wd-real", "Workday box that spills a full month into the year"], ["readonly", "read-only box with a calendar"], ["masked", "box that only takes key presses"]]) {
+    await page.goto(`${base}/dates.html?v=${v}`);
+    const rD = await fill();
+    if (process.env.DEBUG) console.table(rD.items);
+    await check(`dates: ${desc}`, async () => {
+      const got = v.startsWith("wd")
+        ? await Promise.all(["from-md", "from-yd", "to-md", "to-yd"].map((id) => page.$eval(`#${id}`, (e) => e.textContent)))
+        : [await val("from"), await val("to")];
+      assert.deepEqual(got, v.startsWith("wd") ? ["05", "2026", "08", "2026"] : ["05/2026", "08/2026"]);
+      assert.ok(rD.items.filter((i) => i.status === "needs-user").length === 0, "nothing left red");
+    });
+  }
+  await page.goto(`${base}/dates.html?v=stuck`);
+  const rS = await fill();
+  await check("dates: a box that refuses typing is red, not skipped, and left empty", async () => {
+    const reds = rS.items.filter((i) => i.status === "needs-user");
+    assert.deepEqual(reds.map((i) => i.label), ["From", "To"]);
+    assert.match(reds[0].reason, /pick/);
+    assert.deepEqual([await val("from"), await val("to")], ["", ""]);
+  });
+
+  await page.goto(`${base}/dates.html?v=wd-real&pre`);
+  const rPre = await fill();
+  await check("dates: an existing wrong date (09/2009) is left alone but flagged yellow", async () => {
+    const from = rPre.items.find((i) => i.label === "From");
+    assert.equal(from.status, "uncertain");
+    assert.match(from.reason, /09\/2009.*05\/2026/);
+    assert.equal(await page.$eval("#from-yd", (e) => e.textContent), "2009");
+  });
+
+  // ---------- Workday-style education ----------
+  await page.goto(`${base}/workday-education.html`);
+  const rW = await fill();
+  if (process.env.DEBUG) console.table(rW.items);
+  const text = (sel) => page.$eval(sel, (e) => e.textContent.trim());
+  await check("workday: school and field of study searched with Enter and picked", async () => {
+    assert.equal(await text("#school-pill"), "Concordia University");
+    assert.equal(await text("#fos-pill"), "Computer Engineering");
+    assert.equal(await val("school"), "", "no search text left behind");
+  });
+  await check("workday: year-only From / To boxes", async () => {
+    assert.deepEqual([await text("#from-d"), await text("#to-d")], ["2025", "2029"]);
+  });
+  await check("workday: degree picked, GPA filled, nothing red, never submitted", async () => {
+    assert.equal(await val("degree"), "Bachelors");
+    assert.equal(await val("gpa"), "3.7");
+    assert.deepEqual(rW.items.filter((i) => i.status === "needs-user").map((i) => i.label), []);
+    assert.equal(await page.evaluate(() => window.submits), 0);
+  });
+
   // ---------- searchable dropdowns ----------
   await page.goto(`${base}/searchable.html`);
   const r3 = await fill();

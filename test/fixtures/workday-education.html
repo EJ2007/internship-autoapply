@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><title>Workday-style education</title>
+<style>
+  .box { display: flex; align-items: center; border: 1px solid #888; border-radius: 4px; padding: 6px 8px; width: 320px; position: relative; }
+  .box input { border: 0; outline: 0; flex: 1; font: inherit; }
+  .list { position: absolute; top: 100%; left: 0; right: 0; background: #fff; border: 1px solid #888; z-index: 5; }
+  .list div { padding: 4px 8px; cursor: pointer; }
+  .pill { background: #e5e7eb; border-radius: 10px; padding: 2px 8px; margin-right: 6px; }
+  .seg { position: relative; display: inline-block; border: 1px solid #888; padding: 4px 6px; }
+  .seg input { position: absolute; inset: 0; opacity: 0; width: 1px; height: 1px; border: 0; padding: 0; }
+  label { display: block; margin-top: 12px; }
+</style>
+</head>
+<body>
+<form id="app">
+  <h2>Education</h2>
+  <p>Type any four letters to narrow down the dropdown list for your most recent school, then press Enter.</p>
+  <h3>Education 1</h3>
+  <div data-automation-id="formField-school">
+    <label id="school-lbl">School or University <span>*</span></label>
+    <div class="box" data-automation-id="multiselectInputContainer">
+      <span id="school-pill"></span>
+      <input id="school" type="text" placeholder="Search" aria-labelledby="school-lbl" data-uxi-widget-type="selectinput" />
+      <span data-automation-id="promptIcon">☰</span>
+    </div>
+  </div>
+  <label for="degree">Degree *</label>
+  <select id="degree"><option value="">Select One</option><option>High School</option><option>Bachelors</option><option>Masters</option></select>
+  <div data-automation-id="formField-fieldOfStudy">
+    <label id="fos-lbl">Field of Study</label>
+    <div class="box" data-automation-id="multiselectInputContainer">
+      <span id="fos-pill"></span>
+      <input id="fos" type="text" aria-labelledby="fos-lbl" />
+      <span data-automation-id="promptIcon">☰</span>
+    </div>
+  </div>
+  <label for="gpa">Overall Result (GPA)</label>
+  <input id="gpa" />
+  <div style="display:flex; gap:30px">
+    <div><label id="from-lbl">From</label>
+      <div role="group" aria-labelledby="from-lbl"><span class="seg"><input id="from" type="text" role="spinbutton" aria-valuetext="YYYY" data-automation-id="dateSectionYear-input" /><span id="from-d">YYYY</span></span></div></div>
+    <div><label id="to-lbl">To (Actual or Expected)</label>
+      <div role="group" aria-labelledby="to-lbl"><span class="seg"><input id="to" type="text" role="spinbutton" aria-valuetext="YYYY" data-automation-id="dateSectionYear-input" /><span id="to-d">YYYY</span></span></div></div>
+  </div>
+  <button type="button">Add Another</button>
+  <button type="submit">Save and Continue</button>
+</form>
+<script>
+  const $ = (id) => document.getElementById(id);
+  window.submits = 0; window.searches = [];
+  $("app").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+  // Enter-to-search box with a server-like delay; the choice shows as a tag and the box empties.
+  function prompt(id, all) {
+    const input = $(id), box = input.parentElement;
+    let list = null;
+    const hide = () => { list?.remove(); list = null; };
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const q = input.value.trim().toLowerCase();
+      window.searches.push(`${id}:${q}`);
+      setTimeout(() => {
+        hide();
+        const words = q.split(/\s+/).filter(Boolean);
+        const found = all.filter((o) => words.every((w) => o.toLowerCase().includes(w)));
+        list = document.createElement("div");
+        list.className = "list";
+        list.setAttribute("data-automation-id", "activeListContainer");
+        for (const o of found.length ? found : ["No Items."]) {
+          const d = document.createElement("div");
+          d.setAttribute("data-automation-id", found.length ? "promptOption" : "promptEmpty");
+          d.setAttribute("data-automation-label", o);
+          d.textContent = o;
+          d.addEventListener("click", () => {
+            $(`${id}-pill`).innerHTML = `<span class="pill" data-automation-id="selectedItem"><span data-automation-id="promptOption">${o}</span></span>`;
+            input.value = "";
+            hide();
+          });
+          list.appendChild(d);
+        }
+        box.appendChild(list);
+      }, 300);
+    });
+  }
+  prompt("school", ["Concordia University", "Concordia University of Edmonton", "McGill University", "Other"]);
+  prompt("fos", ["Computer Engineering", "Computer Science", "Software Engineering", "Electrical Engineering"]);
+  // Year-only boxes: only key presses count, and only the "YYYY" text on top changes.
+  for (const id of ["from", "to"]) {
+    let y = "";
+    $(id).addEventListener("keydown", (e) => {
+      if (/^\d$/.test(e.key)) { y = (y + e.key).slice(0, 4); e.preventDefault(); }
+      else if (e.key === "Backspace") { y = ""; e.preventDefault(); }
+      else return;
+      $(`${id}-d`).textContent = y || "YYYY";
+    });
+    $(id).addEventListener("input", () => { $(id).value = ""; });
+  }
+</script>
+</body>
+</html>

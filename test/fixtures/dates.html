@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><title>Date boxes</title>
+<style>
+  .date { display: inline-flex; align-items: center; gap: 2px; border: 1px solid #888; border-radius: 4px; padding: 6px 8px; position: relative; }
+  .seg { position: relative; min-width: 28px; }
+  /* Workday-style: the real input is invisible, a display shows "MM" */
+  .seg input { position: absolute; inset: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; }
+  label { display: block; margin-top: 10px; }
+  /* Visible inputs with transparent text; the number is drawn by the span beside them */
+  .vis { display: inline-flex; align-items: center; }
+  .vis input { width: 34px; border: 0; color: transparent; background: transparent; padding: 0; }
+</style>
+</head>
+<body>
+<form id="app">
+  <h2>Work Experience</h2>
+  <h3>Work Experience 1</h3>
+  <p><label for="t0">Job Title *</label><input id="t0" required /></p>
+  <p><label for="c0">Company *</label><input id="c0" required /></p>
+  <div id="dates"></div>
+  <button type="submit">Submit</button>
+</form>
+<script>
+  const kind = new URLSearchParams(location.search).get("v") || "wd";
+  const $ = (id) => document.getElementById(id);
+  window.submits = 0;
+  $("app").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+
+  // A React-like controlled box: only key presses change it; anything else is put back.
+  function keyDriven(input, max, onDone) {
+    let state = "";
+    const show = () => {
+      input.value = state;
+      input.setAttribute("aria-valuenow", state ? String(Number(state)) : "");
+      onDone && onDone(state);
+    };
+    input.addEventListener("keydown", (e) => {
+      if (/^\d$/.test(e.key)) { state = (state + e.key).slice(-max); show(); e.preventDefault(); }
+      else if (e.key === "Backspace") { state = ""; show(); e.preventDefault(); }
+    });
+    input.addEventListener("input", () => { input.value = state; });
+  }
+
+  function dateBox(name, label) {
+    const id = name;
+    const wrap = document.createElement("div");
+    if (kind === "wd-real") {
+      // Closest to the real Workday box: no special roles; the month takes a value set all
+      // at once but reports it a moment late; digits typed into a full month spill into the
+      // year; the year shows its number only on screen; "09" in the year becomes 2009 on leaving.
+      wrap.innerHTML = `
+        <label id="${id}-lbl">${label} *</label>
+        <div class="date" role="group" aria-labelledby="${id}-lbl" data-automation-id="dateInputWrapper">
+          <span class="vis"><input id="${id}-m" type="text" data-automation-id="dateSectionMonth-input" /><span id="${id}-md" aria-hidden="true">MM</span></span>/
+          <span class="vis"><input id="${id}-y" type="text" data-automation-id="dateSectionYear-input" /><span id="${id}-yd" aria-hidden="true">YYYY</span></span>
+          <button type="button" data-automation-id="dateIcon" aria-label="Calendar">📅</button>
+        </div>`;
+      setTimeout(() => {
+        const m = $(`${id}-m`), y = $(`${id}-y`);
+        // ?pre: the From date already shows a wrong year, like 09/2009 after the old bug.
+        const pre = id === "from" && new URLSearchParams(location.search).has("pre");
+        let mm = pre ? "09" : "", yy = pre ? "2009" : "";
+        if (pre) { $(`${id}-md`).textContent = mm; $(`${id}-yd`).textContent = yy; }
+        const later = (el, v) => setTimeout(() => el.setAttribute("aria-valuenow", v ? String(Number(v)) : ""), 120);
+        const showM = () => { $(`${id}-md`).textContent = mm || "MM"; later(m, mm); if (mm.length === 2) y.focus(); };
+        const showY = () => { $(`${id}-yd`).textContent = yy || "YYYY"; later(y, yy); };
+        const typeYear = (k) => { yy = (yy + k).slice(0, 4); showY(); };
+        m.addEventListener("input", () => { const d = m.value.replace(/\D/g, ""); m.value = ""; if (d) { mm = d.slice(0, 2); showM(); } });
+        m.addEventListener("keydown", (e) => {
+          if (/^\d$/.test(e.key)) {
+            e.preventDefault();
+            if (mm.length === 2) { y.focus(); typeYear(e.key); } // full month: spill into the year
+            else { mm += e.key; showM(); }
+          } else if (e.key === "Backspace" && mm && e.isTrusted) { e.preventDefault(); mm = ""; showM(); } // ignores simulated Backspace
+        });
+        y.addEventListener("input", () => { y.value = ""; });
+        y.addEventListener("keydown", (e) => {
+          if (/^\d$/.test(e.key)) { e.preventDefault(); typeYear(e.key); }
+          else if (e.key === "Backspace" && e.isTrusted) { e.preventDefault(); yy = ""; showY(); }
+        });
+        y.addEventListener("blur", () => { if (/^\d{2}$/.test(yy)) { yy = `20${yy}`; showY(); } });
+      });
+    } else if (kind === "wd" || kind === "wd-shared" || kind === "wd-plain") {
+      // wd: each box labelled Month / Year. wd-shared: both boxes share one label that
+      // says "month" (only their internal names differ). wd-plain: no markings at all.
+      const own = (part) => kind === "wd" ? `aria-label="${part}"` : "";
+      const auto = (part) => kind === "wd-plain" ? "" : `data-automation-id="dateSection${part}-input"`;
+      const shared = kind === "wd-shared" ? `aria-labelledby="${id}-lbl ${id}-hint"` : "";
+      wrap.innerHTML = `
+        <label id="${id}-lbl">${label} *</label>
+        <span id="${id}-hint" hidden>Enter the month first</span>
+        <div class="date" role="group" aria-labelledby="${id}-lbl">
+          <div class="seg"><input id="${id}-m" type="text" role="spinbutton" ${own("Month")} ${auto("Month")} ${shared} aria-valuemin="1" aria-valuemax="12" /><span id="${id}-md">MM</span></div>/
+          <div class="seg"><input id="${id}-y" type="text" role="spinbutton" ${own("Year")} ${auto("Year")} ${shared} /><span id="${id}-yd">YYYY</span></div>
+          <button type="button" aria-label="Calendar">📅</button>
+        </div>`;
+      if (kind === "wd-plain") wrap.querySelectorAll("input").forEach((i) => i.removeAttribute("aria-valuemax"));
+      setTimeout(() => {
+        keyDriven($(`${id}-m`), 2, (v) => ($(`${id}-md`).textContent = v || "MM"));
+        const year = $(`${id}-y`);
+        keyDriven(year, 4, (v) => ($(`${id}-yd`).textContent = v || "YYYY"));
+        // Like Workday: a two-digit year becomes 20xx when you leave the box.
+        year.addEventListener("blur", () => {
+          if (/^\d{2}$/.test(year.value)) {
+            year.value = `20${year.value}`;
+            $(`${id}-yd`).textContent = year.value;
+          }
+        });
+      });
+    } else {
+      const ro = kind === "readonly" || kind === "stuck" ? "readonly" : "";
+      wrap.innerHTML = `
+        <label for="${id}">${label} *</label>
+        <div class="date"><input id="${id}" placeholder="MM/YYYY" ${ro} /><button type="button" aria-label="Open calendar">📅</button></div>`;
+      setTimeout(() => {
+        const input = $(id);
+        if (kind === "masked") {
+          // Mask: only digits typed one at a time, "/" added by the page.
+          let d = "";
+          input.addEventListener("keydown", (e) => {
+            if (/^\d$/.test(e.key)) { d = (d + e.key).slice(0, 6); e.preventDefault(); }
+            else if (e.key === "Backspace") { d = ""; e.preventDefault(); }
+            else return;
+            input.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+          });
+          input.addEventListener("input", () => { input.value = d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d; });
+        }
+        if (kind === "stuck") {
+          // Only the calendar can set it: anything else is wiped.
+          new MutationObserver(() => {}).observe(input, { attributes: true });
+          input.addEventListener("input", () => { input.value = ""; });
+          input.addEventListener("change", () => { input.value = ""; });
+          input.addEventListener("focusout", () => { input.value = ""; });
+        }
+      });
+    }
+    $("dates").appendChild(wrap);
+  }
+  dateBox("from", "From");
+  dateBox("to", "To");
+</script>
+</body>
+</html>

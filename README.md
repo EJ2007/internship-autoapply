@@ -5,7 +5,7 @@ profile that is stored **only in your browser**. You stay in control: watch it
 fill, fix anything it missed, upload your résumé, and press Submit yourself.
 
 > **Status:** early development. Single-page filling works, including work
-> experience; learning from your answers and multi-page filling are planned
+> experience and optional saved answers; multi-page filling is planned
 > (see [Roadmap](#roadmap)).
 
 ## Features
@@ -24,6 +24,9 @@ fill, fix anything it missed, upload your résumé, and press Submit yourself.
   application to answer "How did you hear about us?".
 - **Private by design.** No accounts, no servers, no AI calls. Your data lives in
   `chrome.storage.local`.
+
+Curious what it recognizes? [docs/KEYWORDS.md](docs/KEYWORDS.md) lists every
+phrase, generated from the rules.
 
 ## Getting started
 
@@ -77,6 +80,7 @@ npm run build       # type-check + build into dist/
 npm run watch       # rebuild on save
 npm run typecheck   # types only
 npm test            # end-to-end test (needs a build first)
+npm run keywords    # regenerate docs/KEYWORDS.md after changing rules
 ```
 
 ### Testing
@@ -98,10 +102,13 @@ refresh any open application tabs.
 
 ```
 ├── docs/
-│   └── DESIGN.md            design decisions and fill pipeline
+│   ├── DESIGN.md            design decisions and fill pipeline
+│   └── KEYWORDS.md          every phrase it recognizes (generated)
 ├── examples/
 │   └── sample-profile.json  fictional profile for testing and demos
 ├── personal/                your own data (git-ignored)
+├── scripts/
+│   └── keywords.mjs         writes docs/KEYWORDS.md from the rules
 ├── public/
 │   └── manifest.json        Chrome extension manifest (MV3)
 ├── src/
@@ -121,7 +128,7 @@ refresh any open application tabs.
 │   │       ├── fill.ts      set values so React/Vue/Angular notice
 │   │       ├── highlight.ts green/yellow/red overlays
 │   │       └── index.ts     runs a fill, builds the report
-│   ├── options/             settings page: profile editor, learned answers
+│   ├── options/             settings page: profile editor, saved answers
 │   └── shared/              storage + types used everywhere
 ├── test/
 │   ├── e2e.mjs              end-to-end test
@@ -139,7 +146,7 @@ refresh any open application tabs.
 - [x] Custom & searchable dropdowns
 - [x] "Filled X of Y" report panel
 - [x] Work experience sections
-- [ ] Learning from your corrections
+- [x] Saved answers (optional): asks before saving, reuses them by keywords
 - [ ] Multi-page fill sessions
 - [ ] Testing on real application sites and site-specific fixes
 
