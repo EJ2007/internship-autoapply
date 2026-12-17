@@ -1,10 +1,11 @@
 import { comboOffers, comboValue, fillCombobox } from "./combobox";
 import { choicesOf, chooseOption, isPlaceholder } from "./choose";
+import { OTHER_JOB, planJobs } from "./experience";
 import { formatDate, formatNumber, setNativeValue } from "./fill";
 import type { Highlighter } from "./highlight";
 import { matchField, sectionOf, type Match } from "./match";
 import { get, variants } from "./profile";
-import { displayLabel } from "./question";
+import { datePart, displayLabel } from "./question";
 import type { RuleContext } from "./rules";
 import { isVisible, scanFields, type Field } from "./scan";
 import { normalize } from "./text";
@@ -163,23 +164,43 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
     if (!hit.sure) check = `Closest option to "${a.value}", please check`;
   } else {
     const input = f.el as HTMLInputElement | HTMLTextAreaElement;
-    if (a.kind === "date" || f.kind === "date") value = formatDate(value, input);
+    if (a.kind === "date" || f.kind === "date") {
+      const iso = /^(\d{4})-(\d{2})(-\d{2})?$/.exec(value);
+      const part = f.kind === "text" ? datePart(f.texts) : null;
+      if (iso && part) value = part === "month" ? iso[2] : iso[1];
+      else value = formatDate(value, input);
+      if (iso && !iso[3] && /\d{4}\D\d{2}\D\d{2}|\d{2}\D\d{2}\D\d{4}/.test(value)) check ??= "Your profile has no exact day, used the 1st";
+    }
     if (input instanceof HTMLInputElement && input.type === "number") value = formatNumber(value);
+    if (input.maxLength > 0 && value.length > input.maxLength) {
+      if (f.kind !== "textarea") return needs(`Longer than the ${input.maxLength} characters allowed`);
+      const cut = value.slice(0, input.maxLength);
+      value = cut.slice(0, cut.lastIndexOf(". ") + 1) || cut.slice(0, cut.lastIndexOf(" "));
+      check = `Shortened to fit ${input.maxLength} characters, please check`;
+    }
     setNativeValue(input, value);
   }
   return check ? { status: "uncertain", reason: check, ruleId, value } : { status: "filled", ruleId, value };
 }
 
-/** The "Add another education" button, if the form has one. */
-function addEducationButton(): HTMLElement | null {
+const ADD_BUTTON = {
+  education: /^add( an| another)? (education|school|degree)( entry)?$/,
+  experience: /^add( an?| another| more| new)? ((work|professional|employment) )?(experience|job|employment|position|employer|history)( history| entry)?$/,
+};
+
+/** The "Add another education / job" button, if the form has one. */
+function addButton(section: keyof typeof ADD_BUTTON): HTMLElement | null {
+  // Something is open on top of the form (often the entry we just added): finish that first.
+  const dialogs = Array.from(document.querySelectorAll<HTMLElement>("[role='dialog'], dialog[open]")).filter(isVisible);
   const buttons = Array.from(document.querySelectorAll<HTMLElement>("button, [role='button'], input[type=button]"));
   return (
     buttons.find((b) => {
       if (!isVisible(b) || (b as HTMLButtonElement).disabled) return false;
       if (b instanceof HTMLButtonElement && b.type === "submit" && b.form) return false; // could submit the form
+      if (dialogs.some((d) => !d.contains(b))) return false;
       const t = normalize(b.innerText || (b as HTMLInputElement).value || b.getAttribute("aria-label") || "");
-      if (/^add( an| another)? (education|school|degree)( entry)?$/.test(t)) return true;
-      return /^add( another| more)?$/.test(t) && sectionOf(b) === "education";
+      if (ADD_BUTTON[section].test(t)) return true;
+      return /^add( another| more)?$/.test(t) && sectionOf(b) === section;
     }) ?? null
   );
 }
@@ -196,10 +217,14 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
   let results: { field: Field; outcome: Outcome }[] = [];
   let addedEducation = false;
   let quiet = 0;
+  let maxPasses = MAX_PASSES;
+  /** How many job blocks there were when we last pressed "Add". */
+  let jobBlocksAtAdd = -1;
 
-  for (let pass = 0; pass < MAX_PASSES; pass++) {
+  for (let pass = 0; pass < maxPasses; pass++) {
     const fields = scanFields();
     const blocks = new EducationBlocks(ctx, fields);
+    const jobs = planJobs(fields, ctx, currentValue);
     let changed = false;
     let sawDegree = false;
     results = [];
@@ -224,7 +249,12 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
           m = matchField(field, { ...ctx, eduIndex: blocks.index });
         }
       }
-      const match = "unmatched" in m ? null : m;
+      const job = jobs.jobOf.get(field);
+      if (job !== undefined && job !== OTHER_JOB) {
+        extraBlock = !get(ctx.profile, `experience.${job}`);
+        m = matchField(field, { ...ctx, jobIndex: job });
+      }
+      const match = "unmatched" in m || job === OTHER_JOB ? null : m;
 
       const key = keyOf(field);
       const before = done.get(key);
@@ -233,7 +263,9 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       if (hasValue) {
         outcome = before?.value !== undefined ? before : reviewExisting(field, match);
       } else if (extraBlock) {
-        outcome = { status: "skipped", reason: "No matching school entry" };
+        outcome = { status: field.required ? "needs-user" : "skipped", reason: job === undefined ? "No matching school entry" : "No more jobs in your profile" };
+      } else if (job === OTHER_JOB) {
+        outcome = { status: field.required ? "needs-user" : "skipped", reason: "This job isn't in your profile" };
       } else if (before?.value !== undefined && pass > 1) {
         outcome = { status: "needs-user", reason: "The site didn't keep the value", ruleId: before.ruleId };
       } else {
@@ -250,8 +282,18 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
 
     if (!changed && !addedEducation && sawDegree && blocks.index === 0) {
       addedEducation = true;
-      const add = addEducationButton();
+      const add = addButton("education");
       if (add && (await blocks.usable(1))) {
+        add.click();
+        changed = true;
+      }
+    }
+    // One job at a time; stop if the last press didn't produce a new block.
+    if (!changed && jobs.next !== null && jobs.blocks > jobBlocksAtAdd) {
+      const add = addButton("experience");
+      if (add) {
+        jobBlocksAtAdd = jobs.blocks;
+        maxPasses += 3;
         add.click();
         changed = true;
       }

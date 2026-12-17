@@ -88,6 +88,11 @@ dropdown has an option matching the entry's degree value/aliases; otherwise the
 engine skips them and never clicks "Add another education". With a free-text
 degree field, optional entries are filled normally.
 
+**Work experience** is split into blocks, one per job, filled in profile order.
+"Add" is pressed once per missing job. Blocks the site pre-filled from a résumé are
+matched by employer/title and only completed; if one isn't in the profile, it is left
+alone and nothing is added.
+
 Fields that need searching store a search term and accepted variants, e.g.
 
 ```json

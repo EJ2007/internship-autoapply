@@ -1,4 +1,4 @@
-import { cleanText, humanizeIdentifier } from "./text";
+import { cleanText, humanizeIdentifier, normalize } from "./text";
 
 /**
  * Where a piece of question text came from. Strong sources (a real <label>,
@@ -122,4 +122,27 @@ export function groupQuestionTexts(group: HTMLInputElement[]): QuestionText[] {
 /** Short human-readable label for the report panel. */
 export function displayLabel(texts: QuestionText[]): string {
   return (texts[0]?.text ?? "Unlabeled field").replace(/\s*\*\s*$/, "").slice(0, 70);
+}
+
+const DATE_PART = /^(month|year|mm|yyyy|mois|annee)$/;
+
+/** For a split date, "From" + "Month" -> "From Month". */
+export function dateGroupText(el: HTMLElement, texts: QuestionText[]): QuestionText | null {
+  const part = texts.find((t) => t.strength === "strong" && DATE_PART.test(normalize(t.text)));
+  const group = part && el.closest("fieldset, [role='group']");
+  if (!group) return null;
+  const name = textOf(group.querySelector("legend")) || byIds(group.getAttribute("aria-labelledby")) || cleanText(group.getAttribute("aria-label"));
+  return name ? { text: `${name} ${part.text}`, strength: "strong" } : null;
+}
+
+/** Whether a date field wants only the month or only the year. */
+export function datePart(texts: QuestionText[]): "month" | "year" | null {
+  for (const t of texts) {
+    const q = normalize(t.text);
+    const month = /month\b|\bmm\b|\bmois\b/.test(q);
+    const year = /year\b|\byyyy\b|\bannee\b/.test(q);
+    if (month !== year) return month ? "month" : "year";
+    if (month && year) return null;
+  }
+  return null;
 }

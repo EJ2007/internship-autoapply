@@ -4,8 +4,8 @@ A Chrome extension that fills out job application forms in one click, using a
 profile that is stored **only in your browser**. You stay in control: watch it
 fill, fix anything it missed, upload your résumé, and press Submit yourself.
 
-> **Status:** early development. Single-page filling works; work experience
-> sections, learning from your answers and multi-page filling are planned
+> **Status:** early development. Single-page filling works, including work
+> experience; learning from your answers and multi-page filling are planned
 > (see [Roadmap](#roadmap)).
 
 ## Features
@@ -138,7 +138,7 @@ refresh any open application tabs.
 - [x] Dropdowns, radio buttons, checkboxes
 - [x] Custom & searchable dropdowns
 - [x] "Filled X of Y" report panel
-- [ ] Work experience sections
+- [x] Work experience sections
 - [ ] Learning from your corrections
 - [ ] Multi-page fill sessions
 - [ ] Testing on real application sites and site-specific fixes

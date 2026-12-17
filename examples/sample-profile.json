@@ -139,6 +139,10 @@
       ]
     }
   ],
+  "coopAdvisor": {
+    "name": "Alex Placeholder",
+    "email": "alex.placeholder@example.com"
+  },
   "experience": [
     {
       "title": "Software Developer Intern",
@@ -238,6 +242,8 @@
         "Prefer to self-describe"
       ]
     },
+    "genderIdentity": "Prefer not to say",
+    "lgbtq": "Prefer not to say",
     "ethnicity": {
       "value": "Prefer not to say",
       "aliases": [

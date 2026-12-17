@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Work experience</title></head>
+<body>
+<form id="app">
+  <h2>Work Experience</h2>
+  <div id="jobs"></div>
+  <button type="button" id="add">Add</button>
+  <h2>Skills</h2>
+  <fieldset><legend>Do you have experience with Python?</legend>
+    <label><input type="radio" name="py" value="1" /> Yes</label><label><input type="radio" name="py" value="0" /> No</label></fieldset>
+  <p><label for="after">Location</label><input id="after" /></p>
+  <h2>How many years of work experience do you have?</h2>
+  <p><label for="yrs">Title of last role</label><input id="yrs" /></p>
+  <button type="submit">Submit</button>
+</form>
+<script>
+  // ?start=1 begins with one empty block; ?resume=known|other begins with a block filled from a résumé;
+  // ?stuck has an Add button that does nothing.
+  const q = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  window.submits = 0; window.adds = 0;
+  $("app").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"].map((m) => `<option>${m}</option>`).join("");
+  let n = 0;
+  const addJob = () => {
+    const i = n++;
+    const d = document.createElement("div");
+    d.innerHTML = `
+      <h3>Work Experience ${i + 1}</h3>
+      <p><label for="t${i}">Job Title *</label><input id="t${i}" required /></p>
+      <p><label for="c${i}">Company *</label><input id="c${i}" required /></p>
+      <p><label for="l${i}">Location</label><input id="l${i}" /></p>
+      <p><label><input type="checkbox" id="cur${i}" /> I currently work here</label></p>
+      <fieldset><legend>From</legend>
+        <label>Month <select id="fm${i}"><option value="">Month</option>${months}</select></label>
+        <label>Year <input id="fy${i}" /></label></fieldset>
+      <fieldset id="to${i}"><legend>To</legend>
+        <label>Month <select id="tm${i}"><option value="">Month</option>${months}</select></label>
+        <label>Year <input id="ty${i}" /></label></fieldset>
+      <p><label for="d${i}">Role Description</label><textarea id="d${i}" maxlength="70"></textarea></p>
+      <p><label for="sup${i}">Supervisor name and title</label><input id="sup${i}" /></p>`;
+    $("jobs").appendChild(d);
+    $(`cur${i}`).addEventListener("change", (e) => { $(`to${i}`).hidden = e.target.checked; });
+  };
+  if (q.has("start")) addJob();
+  if (q.has("resume")) {
+    addJob();
+    $("c0").value = q.get("resume") === "known" ? "Concordia University" : "Somewhere Else Ltd.";
+    $("t0").value = q.get("resume") === "known" ? "Teaching Assistant" : "Barista";
+  }
+  $("add").addEventListener("click", () => { window.adds++; if (!q.has("stuck")) setTimeout(addJob, 150); });
+</script>
+</body>
+</html>

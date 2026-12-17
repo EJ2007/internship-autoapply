@@ -128,9 +128,9 @@ try {
     assert.equal(await val("gpa"), "3.7");
     assert.equal(await val("edcity"), "", "school city must not get home city");
   });
-  await check("work experience fields left for user", async () => {
-    assert.equal(await val("co"), "");
-    assert.equal(await val("wsd"), "", "experience start date must not get availability date");
+  await check("work experience gets job answers, not personal ones", async () => {
+    assert.equal(await val("co"), "Example Robotics Inc.");
+    assert.equal(await val("wsd"), "2026-05");
   });
   await check("availability & pay", async () => {
     assert.equal(await val("start"), "2027-05-04");
@@ -229,6 +229,97 @@ try {
     assert.equal(await page.$("#school2"), null);
   });
 
+  // ---------- gender identity and LGBTQ+ ----------
+  const setProfile = (p) => worker.evaluate((p) => chrome.storage.local.set({ profile: p }), p);
+  await page.goto(`${base}/selfid.html`);
+  await fill();
+  await check("LGBTQ+: prefer not to say", async () => {
+    assert.equal(await radio("lgbt"), "d");
+    assert.equal(await val("l2"), "Prefer not to answer");
+    assert.equal(await radio("trans"), null);
+  });
+  await setProfile({ ...profile, eeo: { ...profile.eeo, gender: { value: "Male", aliases: ["Man", "M"] }, genderIdentity: "Cisgender", lgbtq: "No" } });
+  await page.goto(`${base}/selfid.html`);
+  await fill();
+  await check("gender identity: cisgender wordings", async () => {
+    assert.equal(await val("g1"), "Man");
+    assert.equal(await val("g2"), "Cisgender man");
+    assert.match(await val("g3"), /^Cisgender/);
+    assert.equal(await radio("trans"), "n");
+  });
+  await check("LGBTQ+: no; network and orientation questions left for the user", async () => {
+    assert.equal(await radio("lgbt"), "n");
+    assert.equal(await val("l2"), "I do not identify as LGBTQ+");
+    assert.equal(await radio("erg"), null);
+    assert.equal(await val("so"), "");
+  });
+  await setProfile(profile);
+
+  // ---------- work experience ----------
+  const jobCount = () => page.$$eval("#jobs h3", (l) => l.length);
+  for (const start of ["", "?start=1"]) {
+    await page.goto(`${base}/experience.html${start}`);
+    const r = await fill();
+    if (process.env.DEBUG) console.table(r.items);
+    await check(`every job added and filled (${start ? "one empty entry" : "no entries"} at first)`, async () => {
+      assert.equal(await jobCount(), 2);
+      assert.equal(await val("t0"), "Software Developer Intern");
+      assert.equal(await val("c0"), "Example Robotics Inc.");
+      assert.equal(await val("l0"), "Montreal, QC");
+      assert.deepEqual([await val("fm0"), await val("fy0"), await val("tm0"), await val("ty0")], ["May", "2026", "August", "2026"]);
+      assert.equal(await page.isChecked("#cur0"), false);
+      assert.equal(await val("t1"), "Teaching Assistant");
+      assert.equal(await page.isChecked("#cur1"), true);
+      assert.deepEqual([await val("fm1"), await val("fy1"), await val("tm1"), await val("ty1")], ["September", "2026", "", ""]);
+      assert.equal(await val("d0"), "Built a Python dashboard to monitor robot telemetry.", "shortened at a sentence");
+      assert.equal(await val("sup0"), "");
+      assert.equal(await page.evaluate(() => window.submits), 0);
+    });
+  }
+  await check("questions after the jobs aren't treated as jobs", async () => {
+    assert.equal(await radio("py"), null);
+    assert.equal(await val("after"), "Montreal, QC");
+    assert.equal(await val("yrs"), "");
+  });
+  await check("filling jobs again adds nothing", async () => {
+    await fill();
+    assert.equal(await jobCount(), 2);
+  });
+  await page.goto(`${base}/experience.html?resume=known`);
+  await fill();
+  await check("résumé-filled job is completed, only the missing one is added", async () => {
+    assert.equal(await jobCount(), 2);
+    assert.equal(await page.isChecked("#cur0"), true);
+    assert.equal(await val("fm0"), "September");
+    assert.equal(await val("c1"), "Example Robotics Inc.");
+  });
+  await page.goto(`${base}/experience.html?resume=other`);
+  await fill();
+  await check("a job that isn't in the profile is left alone", async () => {
+    assert.equal(await jobCount(), 1);
+    assert.equal(await val("c0"), "Somewhere Else Ltd.");
+    assert.equal(await val("fm0"), "");
+  });
+  await page.goto(`${base}/experience.html?stuck`);
+  await fill();
+  await check("an Add button that does nothing is pressed once", async () => {
+    assert.equal(await page.evaluate(() => window.adds), 1);
+  });
+
+  // ---------- other people ----------
+  await page.goto(`${base}/people.html`);
+  const rPeople = await fill();
+  await check("co-op advisor's name and email", async () => {
+    const { name, email } = profile.coopAdvisor;
+    const ids = ["an", "ae", "both", "co", "ean", "hf", "hl", "he"];
+    assert.deepEqual(await Promise.all(ids.map(val)), [name, email, `${name}, ${email}`, name, name, "Alex", "Placeholder", email]);
+    assert.equal(item(rPeople, "Co-op coordinator")?.status, "uncertain");
+  });
+  await check("my own details never go to someone else's fields", async () => {
+    assert.deepEqual(await Promise.all(["name", "email"].map(val)), ["Jordan Sample", profile.personal.email]);
+    for (const id of ["ap", "ac", "ec", "rn", "re"]) assert.equal(await val(id), "", id);
+  });
+
   // ---------- searchable dropdowns ----------
   await page.goto(`${base}/searchable.html`);
   const r3 = await fill();
@@ -287,9 +378,9 @@ try {
     );
   };
   await check("panel lists what's left, red before yellow", async () => {
-    assert.equal((await inPanel(".status"))[0].text, "Filled 21 of 27 fields · 6 need you · 2 to check");
+    assert.equal((await inPanel(".status"))[0].text, "Filled 23 of 27 fields · 4 need you · 2 to check");
     const items = await inPanel(".item");
-    assert.equal(items.length, 8);
+    assert.equal(items.length, 6);
     assert.match(items.at(-1).text, /Guessed from nearby text/);
   });
   await check("clicking an item jumps to the field; answering it updates the list", async () => {
@@ -298,8 +389,8 @@ try {
     assert.equal(await page.evaluate(() => document.activeElement.id), "why");
     assert.ok(await page.$eval("#why", (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
     await page.keyboard.type("Because");
-    assert.equal((await inPanel(".status"))[0].text, "Filled 22 of 27 fields · 5 need you · 2 to check");
-    assert.equal((await inPanel(".item")).length, 7);
+    assert.equal((await inPanel(".status"))[0].text, "Filled 24 of 27 fields · 3 need you · 2 to check");
+    assert.equal((await inPanel(".item")).length, 5);
   });
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 

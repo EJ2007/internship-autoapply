@@ -7,6 +7,8 @@ export interface RuleContext {
   foundVia: FoundVia;
   /** Which education entry the current form block is for (0 = main school). */
   eduIndex?: number;
+  /** Which job the current work experience block is for. */
+  jobIndex?: number;
 }
 
 /**
@@ -35,8 +37,8 @@ export type Answer =
 
 export interface Rule {
   id: string;
-  /** Rules marked "education" are the only ones used inside an Education section. */
-  section?: "education";
+  /** Education and work experience sections use only the rules marked for them. */
+  section?: "education" | "experience";
   /** Only applies inside its section (e.g. a bare "Start date" under Education). */
   sectionOnly?: boolean;
   /** Patterns tested against normalized question text. */
@@ -74,6 +76,19 @@ function yesNo(ctx: RuleContext, path: string, what: string): Answer {
 function personal(ctx: RuleContext, path: string, what: string): Answer {
   const a = fromProfile(ctx, path, what);
   return "value" in a ? { ...a, strict: true } : a;
+}
+
+const job = (c: RuleContext) => `experience.${c.jobIndex ?? 0}`;
+
+const isCisgender = (ctx: RuleContext) => /^cis/.test(normalize(str(ctx.profile, "eeo.genderIdentity") ?? ""));
+
+/** Gender, also accepting "Cisgender man" or plain "Cisgender" when the profile says so. */
+function genderAnswer(ctx: RuleContext): Answer {
+  const a = personal(ctx, "eeo.gender", "gender");
+  if (!("value" in a) || !isCisgender(ctx)) return a;
+  const words = variants(ctx.profile, "eeo.gender").filter((w) => w.length > 1);
+  const combined = words.flatMap((w) => [`Cisgender ${w}`, `Cis ${w}`, `${w} (cisgender)`]);
+  return { ...a, options: [...(a.options ?? []), ...combined, "Cisgender"] };
 }
 
 const askUser = (reason: string): Answer => ({ needsUser: true, reason });
@@ -259,6 +274,30 @@ export const RULES: Rule[] = [
   { id: "school", section: "education", match: /school|university|institution|\bcollege\b|\becole\b|universite|etablissement/,
     exclude: /high school|graduat/, answer: (c) => fromProfile(c, `${edu(c)}.school`, "school") },
 
+  // ---- work experience (one block per job) ----
+  { id: "jobCurrent", section: "experience", sectionOnly: true, match: /(currently|still|presently) (work|employ)|(current|present) (job|position|role|employer)|poste actuel/,
+    exclude: /title|name|company|salary|\bnot\b|contact/,
+    answer: (c) => {
+      const v = get(c.profile, `${job(c)}.current`);
+      return typeof v === "boolean" ? { value: v ? "Yes" : "No", options: [v ? "Oui" : "Non"], strict: true } : askUser("Not in your profile");
+    } },
+  { id: "jobDescription", section: "experience", sectionOnly: true, match: /description|responsibilit|duties|accomplishment|achievement|\btaches\b/,
+    answer: (c) => fromProfile(c, `${job(c)}.description`, "job description") },
+  { id: "jobStart", section: "experience", sectionOnly: true, match: /start(ed)? ?(date|month|year)|^from\b|date from|from date|date de debut/, exclude: /salary/,
+    answer: (c) => dateAnswer(c, `${job(c)}.startDate`, "job start date") },
+  { id: "jobEnd", section: "experience", sectionOnly: true, match: /end(ed)? ?(date|month|year)|^to\b|date to\b|to date|date de fin/, exclude: /salary/,
+    answer: (c) => get(c.profile, `${job(c)}.current`) === true ? { blank: true, reason: "You still work here" } : dateAnswer(c, `${job(c)}.endDate`, "job end date") },
+  { id: "jobTitle", section: "experience", sectionOnly: true, match: /\btitle\b|^(position|role|poste)( held)?$|intitule du poste/, exclude: /supervisor|manager s|reference/,
+    answer: (c) => fromProfile(c, `${job(c)}.title`, "job title") },
+  { id: "jobLocation", section: "experience", sectionOnly: true, match: /\blocation\b|\bcity\b|\blieu\b|\bville\b/,
+    answer: (c, q) => {
+      const a = fromProfile(c, `${job(c)}.location`, "job location");
+      return "value" in a && /\b(city|ville)\b/.test(q) && !/province|state/.test(q) ? { ...a, value: a.value.split(",")[0].trim() } : a;
+    } },
+  { id: "jobCompany", section: "experience", sectionOnly: true, match: /\bcompany\b|\bemployer\b|organi[sz]ation|entreprise|employeur/,
+    exclude: /phone|address|website|\burl\b|contact|supervisor|industry|\btype\b|\bsize\b|province|country|postal|\bwhy\b/,
+    answer: (c) => fromProfile(c, `${job(c)}.company`, "employer") },
+
   // ---- availability & pay ----
   { id: "startAvailability", match: /(earliest|available|availability).*start|start date|when can you start|date available|disponibilite/,
     answer: (c) => dateAnswer(c, "availability.startDate", "start date") },
@@ -284,8 +323,10 @@ export const RULES: Rule[] = [
     answer: (c) => fromProfile(c, "availability.targetTerm", "work term") },
 
   // ---- self-identification ----
-  { id: "gender", match: /\bgender\b|\bsex\b|\bgenre\b/, exclude: /transgender|orientation|same gender|at birth/,
-    answer: (c) => personal(c, "eeo.gender", "gender") },
+  { id: "transgender", match: /\b(are you|identify as|consider yourself)\b.*\btrans(gender)?\b/, exclude: /lgbt|cisgender|\bnot\b/,
+    answer: (c) => isCisgender(c) ? { value: "No", options: ["Non"], strict: true } : askUser("Left for you") },
+  { id: "gender", match: /\bgender\b|\bsex\b|\bgenre\b/, exclude: /transgender|orientation|same gender|at birth|lgbt/,
+    answer: genderAnswer },
   { id: "hispanic", match: /hispanic|latino/, exclude: /ethnicity|\brace\b/,
     answer: (c) => yesNo(c, "eeo.hispanicOrLatino", "answer") },
   { id: "visibleMinority", match: /visible minorit|raciali[sz]ed|minorite visible/,
@@ -300,6 +341,13 @@ export const RULES: Rule[] = [
     answer: (c) => {
       const a = yesNo(c, "eeo.veteran", "veteran answer");
       return "value" in a ? { ...a, options: [...(a.options ?? []), ...variants(c.profile, "eeo.veteran").slice(1)] } : a;
+    } },
+
+  // After the rules above: a question listing several groups at once isn't only about this one.
+  { id: "lgbtq", match: /lgbt/, exclude: /\b(ally|allies|network|resource|support|interested|join|not|women|minorit\w*|disabilit\w*)\b/,
+    answer: (c) => {
+      const a = yesNo(c, "eeo.lgbtq", "LGBTQ+ answer");
+      return "value" in a && a.value === "No" ? { ...a, options: [...(a.options ?? []), "I do not identify", "I am not"] } : a;
     } },
 
   // ---- misc ----
