@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><title>Workday-style languages</title>
+<style>
+  .list { position: absolute; background: #fff; border: 1px solid #888; z-index: 5; max-height: 200px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+  .list li { padding: 4px 8px; cursor: pointer; }
+  label { display: block; margin-top: 10px; }
+  [data-automation-id^=formField] { position: relative; }
+</style>
+</head>
+<body>
+<!-- Like Capital One (Workday): no <form>; Add/Delete are type=submit buttons. -->
+<div data-automation-id="applyFlowMyExpPage">
+  <div role="group" aria-labelledby="Languages-section">
+    <h4 id="Languages-section">Languages</h4>
+    <div id="lang1" role="group">
+      <h5>Language 1</h5>
+      <button type="submit">Delete</button>
+      <div data-automation-id="formField-language">
+        <label for="L1-language">Language<abbr>*</abbr></label>
+        <div><div><button id="L1-language" type="button" aria-haspopup="listbox" aria-label="Language Select One Required" value="">Select One</button>
+        <input type="text" style="display:none" /></div></div>
+      </div>
+      <div data-automation-id="formField-native">
+        <input id="L1-native" type="checkbox" name="native" aria-required="false" />
+        <label for="L1-native">I am fluent in this language.</label>
+      </div>
+      <div data-automation-id="formField-overall">
+        <label for="L1-overall">Overall Assessment (Reading, Speaking, Writing)<abbr>*</abbr></label>
+        <div><div><button id="L1-overall" type="button" aria-haspopup="listbox" aria-label="Overall Assessment (Reading, Speaking, Writing) Select One Required" value="">Select One</button>
+        <input type="text" style="display:none" /></div></div>
+      </div>
+      <div data-automation-id="formField-reading">
+        <label for="L1-reading">Reading<abbr>*</abbr></label>
+        <div><div><button id="L1-reading" type="button" aria-haspopup="listbox" aria-label="Reading Select One Required" value="">Select One</button>
+        <input type="text" style="display:none" /></div></div>
+      </div>
+      <div data-automation-id="formField-speaking">
+        <label for="L1-speaking">Speaking<abbr>*</abbr></label>
+        <div><div><button id="L1-speaking" type="button" aria-haspopup="listbox" aria-label="Speaking Select One Required" value="">Select One</button>
+        <input type="text" style="display:none" /></div></div>
+      </div>
+      <div data-automation-id="formField-writing">
+        <label for="L1-writing">Writing<abbr>*</abbr></label>
+        <div><div><button id="L1-writing" type="button" aria-haspopup="listbox" aria-label="Writing Select One Required" value="">Select One</button>
+        <input type="text" style="display:none" /></div></div>
+      </div>
+    </div>
+    <button type="submit" id="another" data-automation-id="add-button">Add Another</button>
+  </div>
+  <div role="group" aria-labelledby="Skills-section">
+    <h4 id="Skills-section">Skills</h4>
+    <div data-automation-id="formField-skills">
+      <label for="skills">Type to Add Skills</label>
+      <div data-automation-id="multiSelectContainer" data-uxi-widget-type="multiselect">
+        <div data-automation-id="multiselectInputContainer" style="border:1px solid #888; padding:4px; width:320px; position:relative">
+          <ul id="skill-tags" role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"></ul>
+          <div><input id="skills" type="text" placeholder="Search" data-uxi-widget-type="selectinput" autocomplete="off" /></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const entryTemplate = $("lang1").outerHTML;
+  window.adds = 0;
+  const LANGUAGES = ["Afrikaans", "Albanian", "Amharic", "Arabic", "Armenian", "Azerbaijani", "Basque", "Belarusian", "Bengali", "Bosnian", "Bulgarian", "Burmese", "Catalan", "Chinese", "Croatian", "Czech", "Danish", "Dutch", "English", "Estonian", "Finnish", "French", "Georgian", "German", "Greek", "Gujarati", "Haitian", "Hausa", "Hebrew", "Hindi", "Hungarian", "Icelandic", "Indonesian", "Irish", "Italian", "Japanese", "Kannada", "Kazakh", "Khmer", "Korean", "Kurdish", "Lao", "Latin", "Latvian", "Lithuanian", "Macedonian", "Malay", "Malayalam", "Maltese", "Marathi", "Mongolian", "Nepali", "Norwegian", "Pashto", "Persian", "Polish", "Portuguese", "Punjabi", "Romanian", "Russian", "Serbian", "Sinhala", "Slovak", "Slovenian", "Somali", "Spanish", "Swahili", "Swedish", "Tagalog", "Tamil", "Telugu", "Thai", "Turkish", "Ukrainian", "Urdu", "Uzbek", "Vietnamese", "Welsh", "Yiddish", "Yoruba", "Zulu"];
+  const LEVELS = ["Advanced", "Beginner", "Classroom Study", "Fluent", "Intermediate"];
+  // Workday listbox button: opens on click; Escape or a click elsewhere closes it.
+  function listbox(id, options) {
+    const btn = $(id);
+    let list = null;
+    const shut = () => { list?.remove(); list = null; btn.setAttribute("aria-expanded", "false"); };
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
+    document.addEventListener("mousedown", (e) => { if (list && !btn.parentElement.contains(e.target)) shut(); });
+    btn.addEventListener("click", () => {
+      if (list) { shut(); return; }
+      btn.setAttribute("aria-expanded", "true");
+      list = document.createElement("ul");
+      list.setAttribute("role", "listbox");
+      list.className = "list";
+      for (const o of ["Select One", ...options]) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.textContent = o;
+        li.addEventListener("click", () => { btn.textContent = o; btn.value = o === "Select One" ? "" : o; shut(); });
+        list.appendChild(li);
+      }
+      btn.parentElement.appendChild(list);
+    });
+  }
+  function wire(n) {
+    listbox(`L${n}-language`, LANGUAGES);
+    for (const k of ["overall", "reading", "speaking", "writing"]) listbox(`L${n}-${k}`, LEVELS);
+  }
+  wire(1);
+  let entries = 1;
+  $("another").addEventListener("click", () => {
+    window.adds++;
+    entries++;
+    const html = entryTemplate.replace(/L1-/g, `L${entries}-`).replace('id="lang1"', `id="lang${entries}"`).replace("Language 1", `Language ${entries}`);
+    $(`lang${entries - 1}`).insertAdjacentHTML("afterend", html);
+    wire(entries);
+  });
+  // Skills, as on Capital One: Enter turns whatever was typed into a tag.
+  // ?skills=catalog: Enter shows matching results from a fixed list instead (one result is
+  // chosen right away, several must be clicked, none shows "No Items.").
+  const params = new URLSearchParams(location.search);
+  const CATALOG = ["Java", "JavaScript", "Python", "C", "C++", "C#", "React", "React Native", "Flask", "JUnit", "Git", "GitHub", "Docker", "Linux", "Arduino"];
+  window.skillSearches = 0;
+  function addTag(text) {
+    const li = document.createElement("li");
+    li.setAttribute("role", "presentation");
+    li.setAttribute("data-automation-id", "menuItem");
+    li.style.display = "inline";
+    li.innerHTML = `<div role="option" data-automation-id="selectedItem" aria-label="${text}, press delete to clear value."><div data-automation-id="DELETE_charm">×</div><p data-automation-id="promptOption">${text}</p></div>`;
+    li.querySelector("[data-automation-id=DELETE_charm]").addEventListener("click", () => li.remove());
+    $("skill-tags").appendChild(li);
+  }
+  for (const s of (params.get("preskills") ?? "").split(",").filter(Boolean)) addTag(s);
+  let skillList = null;
+  $("skills").addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const input = e.target, q = input.value.trim();
+    if (!q) return;
+    window.skillSearches++;
+    setTimeout(() => {
+      skillList?.remove(); skillList = null;
+      if (params.get("skills") !== "catalog") { addTag(q); input.value = ""; return; }
+      const found = CATALOG.filter((c) => c.toLowerCase().startsWith(q.toLowerCase()));
+      if (found.length === 1) { addTag(found[0]); input.value = ""; return; }
+      skillList = document.createElement("div");
+      skillList.setAttribute("data-automation-id", "activeListContainer");
+      skillList.style.cssText = "position:absolute; background:#fff; border:1px solid #888; z-index:5";
+      for (const o of found.length ? found : ["No Items."]) {
+        const d = document.createElement("div");
+        d.setAttribute("data-automation-id", found.length ? "promptOption" : "promptEmpty");
+        d.textContent = o;
+        if (found.length) d.addEventListener("click", () => { addTag(o); input.value = ""; skillList.remove(); skillList = null; });
+        skillList.appendChild(d);
+      }
+      input.parentElement.appendChild(skillList);
+    }, 250);
+  });
+  // ?add: like Capital One, Languages starts as only an "Add" button.
+  if (new URLSearchParams(location.search).has("add")) {
+    const first = $("lang1"), anchor = document.createComment("lang1");
+    first.replaceWith(anchor);
+    $("another").hidden = true;
+    const add = document.createElement("button");
+    add.type = "submit";
+    add.textContent = "Add";
+    add.setAttribute("data-automation-id", "add-button");
+    anchor.after(add);
+    add.addEventListener("click", () => { window.adds++; add.replaceWith(first); $("another").hidden = false; });
+  }
+</script>
+</body>
+</html>

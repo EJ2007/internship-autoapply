@@ -56,7 +56,7 @@ fieldset fieldset { background: transparent; }
 legend { font-weight: 600; padding: 0 6px; }
 .row { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: center; margin: 6px 0; }
 .row > label { color: var(--muted); }
-input[type="text"], textarea {
+input[type="text"], textarea, .row > select {
   width: 100%; font: inherit; padding: 5px 8px; border-radius: 5px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text);
 }

@@ -118,13 +118,16 @@ const NAMES = {
   visibleMinority: "Visible minority", ethnicity: "Ethnicity", indigenous: "Indigenous", disability: "Disability",
   veteran: "Veteran", lgbtq: "LGBTQ+", over18: "18 or older", driversLicense: "Driver's license",
   workedHere: "Worked here before", hearAboutUs: "How did you hear about us (uses Found via)",
-  spokenLanguages: "Languages spoken", coopAdvisor: "Co-op advisor name / email",
+  spokenLanguages: "Languages spoken (free-text box)", langFluent: "I am fluent in this language (your Fluent setting)",
+  langOverall: "Overall level", langReading: "Reading level", langSpeaking: "Speaking level", langWriting: "Writing level",
+  langLevel: "Level / proficiency (uses overall)", langName: "Language", coopAdvisor: "Co-op advisor name / email",
   otherPerson: "Someone else's details (always left for you)",
 };
 const GROUPS = [
   ["Asked about someone else (checked before everything)", (r) => people.PEOPLE_RULES.includes(r)],
   ["Education section", (r) => r.section === "education"],
   ["Work experience section", (r) => r.section === "experience"],
+  ["Languages section (one entry per spoken language)", (r) => r.section === "languages"],
   ["Everywhere else", () => true],
 ];
 

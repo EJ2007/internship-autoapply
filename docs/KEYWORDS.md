@@ -46,6 +46,18 @@ How to read it:
 | Job location | `location`, `city`, `lieu`, `ville` | – |
 | Employer | `company`, `employer`, `organi[s/z]ation`, `entreprise`, `employeur` | `phone`, `address`, `website`, `url`, `contact`, `supervisor`, `industry`, `type`, `size`, `province`, `country`, `postal`, `why` |
 
+## Languages section (one entry per spoken language)
+
+| Fills | Triggers | Blocked by |
+|---|---|---|
+| I am fluent in this language (your Fluent setting) | `fluent in (this / the) language`, `i am fluent`, `native (speaker / language)`, `mother tongue`, `first language`, `langue maternelle` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+| Overall level | `overall`, `general (level / proficiency)`, `global` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+| Reading level | `read(ing)?`, `comprehension`, `lecture` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+| Speaking level | `speak(ing)?`, `spoken`, `oral`, `conversation`, `parle`, `expression orale` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+| Writing level | `writ(e / ing / ten)`, `ecrit`, `redaction` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+| Level / proficiency (uses overall) | `proficien`, `fluency`, `level`, `competenc`, `abilit`, `skill`, `niveau`, `maitrise`, `assessment` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+| Language | `languages?`, `langues?` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
+
 ## Everywhere else
 
 | Fills | Triggers | Blocked by |
@@ -96,8 +108,9 @@ How to read it:
 | 18 or older | `18 … (years / older / age / over)`, `(over / least / age of) 18` | `under`, `younger`, `18 months`, `hours` |
 | Driver's license | `driver s?licen[c/s]e`, `driver s? licen[c/s]e`, `driving licen[c/s]e`, `permis de conduire` | `class`, `number`, `vehicle`, `car`, `expir` |
 | Worked here before | `(have you / previously / ever) … (worked (for / at / here) / employed (by / at / here) / been an? employee)`, `former employee` | – |
+| skills | `(type to / click to )?(add / list / enter )?(your / any )?((technical / key / relevant / core / professional) )?skills( and (tools / technologies / competencies))?( ( … ))?`, `competences( techniques)?` | – |
 | How did you hear about us (uses Found via) | `how did you (hear / find / learn)`, `where did you (hear / find / see / learn)`, `referral source`, `source`, `comment avez vous` | – |
-| Languages spoken | `languages? (spoken / you speak)`, `what languages`, `language skills`, `langues parlees` | – |
+| Languages spoken (free-text box) | `languages? (spoken / you speak)`, `what languages`, `language skills`, `langues parlees` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
 
 ## Other word lists
 
@@ -132,5 +145,5 @@ If the site has no option named after your **Found via** choice, these are tried
 | List | Words |
 |---|---|
 | Never offered for saving: questions containing | `why`, `describe`, `tell us`, `explain`, `cover letter`, `signature`, `sign`, `signed`, `initials`, `today s date`, `todays date`, `date of (application / signature)`, `agree`, `consent`, `certify`, `acknowledge`, `accept`, `confirm`, `attest`, `declare`, `terms`, `privacy`, `subscribe`, `newsletter`, `password` |
-| Never offered for saving: answers from | How did you hear about us (uses Found via), Expected pay (hourly only), Preferred work location (left for you), GPA, School, Degree, Program / major, School start date, School end date, Graduation date, Job title, Employer, Job location, Job start date, Job end date, Job description, I currently work here |
+| Never offered for saving: answers from | How did you hear about us (uses Found via), Expected pay (hourly only), Preferred work location (left for you), GPA, skills, School, Degree, Program / major, School start date, School end date, Graduation date, Job title, Employer, Job location, Job start date, Job end date, Job description, I currently work here |
 | Left out of suggested keywords | `a`, `an`, `the`, `and`, `or`, `of`, `to`, `in`, `on`, `at`, `for`, `by`, `with`, `from`, `as`, `is`, `are`, `am`, `be`, `been`, `was`, `were`, `do`, `does`, `did`, `have`, `has`, `had`, `you`, `your`, `yours`, `we`, `our`, `us`, `i`, `my`, `me`, `it`, `its`, `this`, `that`, `these`, `those`, `any`, `all`, `please`, `select`, `choose`, `one`, `which`, `what`, `how`, `when`, `where`, `who`, `will`, `would`, `can`, `could`, `should`, `may`, `might`, `if`, `not`, `currently`, `now` |

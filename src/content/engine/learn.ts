@@ -11,7 +11,7 @@ export const SEPARATOR = " | ";
 
 /** Answers that change from one application to the next, or that the user asked us to leave. */
 export const NOT_LEARNED_RULES = new Set([
-  "hearAboutUs", "salary", "preferredLocation", "gpa",
+  "hearAboutUs", "salary", "preferredLocation", "gpa", "skills",
   // filled per school / per job from the profile
   "school", "degree", "program", "eduStart", "eduEnd", "gradDate",
   "jobTitle", "jobCompany", "jobLocation", "jobStart", "jobEnd", "jobDescription", "jobCurrent",

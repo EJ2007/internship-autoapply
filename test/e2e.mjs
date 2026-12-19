@@ -320,6 +320,28 @@ try {
     for (const id of ["ap", "ac", "ec", "rn", "re"]) assert.equal(await val(id), "", id);
   });
 
+  // ---------- spoken languages ----------
+  await page.goto(`${base}/languages.html`);
+  await fill();
+  await check("spoken languages use the overall level; programming-language questions left alone", async () => {
+    const want = "English (Fluent), French (Fluent), Spanish (Intermediate)";
+    assert.deepEqual(await Promise.all(["ls", "wl", "pl", "cl", "fr"].map(val)), [want, want, "", "", ""]);
+  });
+  await check("an older profile with one level per language still works", async () => {
+    const old = structuredClone(profile);
+    old.spokenLanguages = [{ language: "English", level: "Native" }, { language: "French", level: "Professional working" }];
+    old.skills = { languages: ["Java"] };
+    await worker.evaluate((p) => chrome.storage.local.set({ profile: p }), old);
+    try {
+      await page.reload();
+      await fill();
+      assert.equal(await val("ls"), "English (Fluent), French (Advanced)");
+      assert.equal(await val("pl"), "");
+    } finally {
+      await worker.evaluate((p) => chrome.storage.local.set({ profile: p }), profile);
+    }
+  });
+
   // ---------- saved answers (extra feature) ----------
   const cdpL = await context.newCDPSession(page);
   /** Elements inside the closed "save your answer" card. */
@@ -440,6 +462,73 @@ try {
   });
 
   // ---------- Workday-style education ----------
+  // ---------- Workday languages ----------
+  const langs = async () => page.evaluate(() => [...document.querySelectorAll("h5")].map((h) =>
+    [...h.parentElement.querySelectorAll("button[aria-haspopup], input[type=checkbox]")].map((b) => (b.type === "checkbox" ? (b.checked ? "fluent" : "-") : b.textContent)).join(" | ")));
+  await page.goto(`${base}/workday-languages.html`);
+  const rLang = await fill();
+  await check("Workday languages: one entry per language, each level from its own setting", async () => {
+    assert.deepEqual(await langs(), [
+      "English | fluent | Fluent | Fluent | Fluent | Fluent",
+      "French | fluent | Fluent | Fluent | Fluent | Fluent",
+      "Spanish | - | Intermediate | Advanced | Intermediate | Beginner",
+    ]);
+    assert.equal(await page.evaluate(() => window.adds), 2);
+    assert.equal(await page.$eval("#skills", (e) => e.value), "", "skills box isn't a language");
+    assert.ok(!rLang.items.some((i) => i.status === "needs-user" && /^lang/.test(i.ruleId ?? "")), "no language box left red");
+  });
+  await check("Workday languages: filling again adds nothing", async () => {
+    await fill();
+    assert.equal(await page.evaluate(() => window.adds), 2);
+    assert.equal((await langs()).length, 3);
+  });
+  const SAMPLE_SKILLS = "Java, Python, C, JavaScript, React, Flask, JUnit, Git, Docker, Linux, VS Code, Arduino, Verilog";
+  const skillTags = () => page.$$eval("#skill-tags [data-automation-id=promptOption]", (ts) => ts.map((t) => t.textContent).join(", "));
+  await check("Workday skills: every skill typed in as a tag, in résumé order", async () => {
+    assert.equal(await skillTags(), SAMPLE_SKILLS);
+    assert.equal(await page.$eval("#skills", (e) => e.value), "", "nothing half-typed left behind");
+    assert.equal(rLang.items.find((i) => i.ruleId === "skills")?.status, "filled");
+  });
+  await check("Workday skills: filling again types nothing", async () => {
+    const searches = await page.evaluate(() => window.skillSearches);
+    await fill();
+    assert.equal(await page.evaluate(() => window.skillSearches), searches);
+    assert.equal(await skillTags(), SAMPLE_SKILLS);
+  });
+  await page.goto(`${base}/workday-languages.html?preskills=Python,Git`);
+  await fill();
+  await check("Workday skills: ones already there (from the résumé) aren't added twice", async () => {
+    assert.equal(await skillTags(), "Python, Git, Java, C, JavaScript, React, Flask, JUnit, Docker, Linux, VS Code, Arduino, Verilog");
+  });
+  await page.goto(`${base}/workday-languages.html?skills=catalog`);
+  const rCat = await fill();
+  await check("Workday skills: from a results list, exact picks (C, not C++ or C#); missing ones listed in yellow", async () => {
+    assert.equal(await skillTags(), "Java, Python, C, JavaScript, React, Flask, JUnit, Git, Docker, Linux, Arduino");
+    const item = rCat.items.find((i) => i.ruleId === "skills");
+    assert.equal(item?.status, "uncertain");
+    assert.match(item?.reason ?? "", /VS Code, Verilog/);
+  });
+  await check("Workday languages: opens the section from its Add button; Mandarin is offered as Chinese; fluent can be yes with Advanced levels", async () => {
+    const two = structuredClone(profile);
+    two.spokenLanguages = [
+      { language: "Korean", overall: "native", speaking: "", reading: "", writing: "" },
+      { language: "Mandarin", overall: "beginner", speaking: "", reading: "", writing: "" },
+      { language: "French", fluent: true, overall: "advanced", speaking: "advanced", reading: "advanced", writing: "advanced" },
+    ];
+    await worker.evaluate((p) => chrome.storage.local.set({ profile: p }), two);
+    try {
+      await page.goto(`${base}/workday-languages.html?add`);
+      await fill();
+      assert.deepEqual(await langs(), [
+        "Korean | fluent | Fluent | Fluent | Fluent | Fluent",
+        "Chinese | - | Beginner | Beginner | Beginner | Beginner",
+        "French | fluent | Advanced | Advanced | Advanced | Advanced",
+      ]);
+    } finally {
+      await worker.evaluate((p) => chrome.storage.local.set({ profile: p }), profile);
+    }
+  });
+
   await page.goto(`${base}/workday-education.html`);
   const rW = await fill();
   if (process.env.DEBUG) console.table(rW.items);

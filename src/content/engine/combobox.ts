@@ -54,6 +54,69 @@ function chosenTag(el: HTMLElement): string {
   return "";
 }
 
+/** Every answer shown as a chosen tag next to a multi-select search box. */
+export function chosenTags(el: HTMLElement): string[] {
+  let node = el.parentElement;
+  for (let depth = 0; node && depth < 5; depth++, node = node.parentElement) {
+    if (node.querySelectorAll(CONTROLS).length > 1) break;
+    const tags = Array.from(node.querySelectorAll<HTMLElement>(SELECTED_VALUE)).filter(
+      (t) => !t.parentElement?.closest(SELECTED_VALUE), // a tag's own label isn't another tag
+    );
+    // Workday keeps the tag's own text in promptOption, next to its delete button.
+    const text = (t: HTMLElement) => cleanText((t.querySelector<HTMLElement>("[data-automation-id='promptOption']") ?? t).innerText);
+    if (tags.length) return tags.map(text).filter(Boolean);
+  }
+  return [];
+}
+
+/**
+ * A tag box (Workday "Type to Add Skills"): type each item and press Enter; the
+ * site turns it into a tag. If it shows results instead, pick the exact one.
+ * Items already there are left alone.
+ */
+export async function fillTags(el: HTMLInputElement, items: string[]): Promise<{ added: string[]; missing: string[] }> {
+  const added: string[] = [];
+  const missing: string[] = [];
+  // Plain lowercase, not normalize(): a "C++" tag doesn't mean "C" is there.
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const has = (item: string) => chosenTags(el).some((t) => same(t, item));
+  for (const item of items) {
+    if (has(item)) continue;
+    const count = chosenTags(el).length;
+    el.focus({ preventScroll: true });
+    type(el, item);
+    await wait(300);
+    pressEnter(el);
+    let picked = false;
+    let ok = false;
+    for (let t = 0; t < SEARCH_MS; t += POLL_MS) {
+      await wait(POLL_MS);
+      if (has(item) || chosenTags(el).length > count) {
+        ok = true;
+        break;
+      }
+      if (picked || t < 600) continue;
+      // Exact text first: "C" must not be confused with "C++" or "C#" (same once punctuation goes).
+      const choices = toChoices(visibleOptions(el, el));
+      const exact = choices.find((c) => same(c.text, item));
+      const hit = exact ? { choice: exact, sure: true } : chooseOption(choices, { value: item, strict: true });
+      if (hit?.sure) {
+        hit.choice.pick();
+        picked = true;
+      }
+    }
+    if (ok) added.push(item);
+    else {
+      missing.push(item);
+      type(el, ""); // don't leave a half-typed item behind
+    }
+    // Let the site settle before the next one (it may redraw the box).
+    await wait(150);
+  }
+  await close(el);
+  return { added, missing };
+}
+
 /** What the dropdown currently shows as its answer ("" if nothing is chosen). */
 export function comboValue(el: HTMLElement): string {
   if (el instanceof HTMLInputElement) {

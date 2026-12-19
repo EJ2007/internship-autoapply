@@ -4,13 +4,15 @@ import type { Field } from "./scan";
 import { RULES, type Answer, type Rule, type RuleContext } from "./rules";
 import { normalize } from "./text";
 
-export type Section = "education" | "experience" | null;
+export type Section = "education" | "experience" | "languages" | null;
 
 const HEADING = "h1, h2, h3, h4, h5, h6, legend, [role='heading']";
 
 /** Headings inside a block that don't start a new topic: "From", "End date", "2". */
 export const EXPERIENCE_HEADING = /^(job|position|employer) \d+$|\b(experience|employment|work history|emplois?|professional history)\b/;
 export const EDUCATION_HEADING = /\b(education|academic|school|etudes|formation)\b/;
+/** "Languages", "Language 2", "Langues": spoken languages, never "Programming languages". */
+export const LANGUAGES_HEADING = /^((spoken )?languages?( skills| spoken)?|langues?( parlees)?|competences linguistiques)( \d+)?$/;
 /** Labels of a date's parts, not headings of a section ("From", "To (Actual or Expected)"). */
 export const MINOR_HEADING = /^(from|to)( (date|month|year|actual|or|expected|anticipated|present|current))*$|^(dates?|start( date)?|end( date)?|(entry )?\d+)$/;
 export const QUESTION_HEADING = /\?\s*\*?\s*$|^(do|did|have|has|are|is|how|what|which|why|can|will)\b|\byears of\b/i;
@@ -43,6 +45,7 @@ export function sectionOf(el: HTMLElement): Section {
   if (QUESTION_HEADING.test(heading)) return null;
   if (EXPERIENCE_HEADING.test(t)) return "experience";
   if (EDUCATION_HEADING.test(t)) return "education";
+  if (LANGUAGES_HEADING.test(t)) return "languages";
   return null; // the nearest heading is about something else
 }
 
@@ -64,8 +67,8 @@ export function matchField(field: Field, ctx: RuleContext): MatchResult {
   const rules = RULES.filter((r) =>
     section === "experience"
       ? r.section === "experience" || ALSO_IN_EXPERIENCE.has(r.id)
-      : section === "education"
-        ? r.section === "education"
+      : section === "education" || section === "languages"
+        ? r.section === section || (section === "languages" && r.id === "spokenLanguages")
         : !r.sectionOnly,
   );
 

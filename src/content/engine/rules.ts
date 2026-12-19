@@ -1,6 +1,7 @@
 import type { FoundVia, LearnedAnswer, Profile } from "../../shared/types";
 import { ASK_PER_APPLICATION, get, str, USE_JOB_LOCATION, variants } from "./profile";
 import { normalize } from "./text";
+import { isFluent, languageLevel, type LanguageLevel, type LanguageSkill } from "../../shared/languages";
 
 export interface RuleContext {
   profile: Profile;
@@ -9,6 +10,8 @@ export interface RuleContext {
   eduIndex?: number;
   /** Which job the current work experience block is for. */
   jobIndex?: number;
+  /** Which spoken language the current Languages block is for. */
+  langIndex?: number;
   /** Extra feature: answers the user saved on earlier forms. Leave out to turn it off. */
   learned?: LearnedAnswer[];
 }
@@ -33,6 +36,8 @@ export type Answer =
       strict?: boolean;
       /** Fill, but ask the user to check. */
       unsure?: string;
+      /** Several answers (skills): a tag box gets each one; a text box gets them comma-separated. */
+      list?: string[];
     }
   | { blank: true; reason: string }
   | { needsUser: true; reason: string };
@@ -40,7 +45,7 @@ export type Answer =
 export interface Rule {
   id: string;
   /** Education and work experience sections use only the rules marked for them. */
-  section?: "education" | "experience";
+  section?: "education" | "experience" | "languages";
   /** Only applies inside its section (e.g. a bare "Start date" under Education). */
   sectionOnly?: boolean;
   /** Patterns tested against normalized question text. */
@@ -154,6 +159,9 @@ export const FOUND_VIA_FALLBACKS: Record<FoundVia, string[]> = {
   Jobright: ["Job Board", "Online Job Board", "Job Site", "Job Posting", "Internet"],
   Other: [],
 };
+
+/** Programming languages are never spoken languages. */
+const PROGRAMMING = /programming|coding|\bcode\b|software|computer|technical|framework|scripting|langages? de programmation/;
 
 const edu = (c: RuleContext) => `education.${c.eduIndex ?? 0}`;
 
@@ -359,19 +367,117 @@ export const RULES: Rule[] = [
     answer: (c) => yesNo(c, "misc.driversLicense", "driver's license answer") },
   { id: "workedHere", match: /(have you|previously|ever) .*(worked (for|at|here)|employed (by|at|here)|been an? employee)|former employee/,
     answer: workedHere },
+  // Every skill in the profile (all categories), e.g. Workday's "Type to Add Skills".
+  { id: "skills", match: /^(type to |click to )?(add |list |enter )?(your |any )?((technical|key|relevant|core|professional) )?skills( and (tools|technologies|competencies))?( \(.*\))?$|^competences( techniques)?$/,
+    answer: (c) => {
+      const list = allSkills(c.profile);
+      return list.length ? { value: list.join(", "), list } : { needsUser: true, reason: "No skills in your profile" };
+    } },
   { id: "hearAboutUs", match: /how did you (hear|find|learn)|where did you (hear|find|see|learn)|referral source|\bsource\b|comment avez vous/,
     answer: (c) => {
       const v = str(c.profile, "misc.hearAboutUs");
       if (v && v !== ASK_PER_APPLICATION) return { value: v };
       return c.foundVia === "Other" ? { needsUser: true, reason: "Found via: Other" } : { value: c.foundVia, fallbacks: FOUND_VIA_FALLBACKS[c.foundVia] };
     } },
+  // Spoken languages only: questions about programming/coding languages are left alone.
   { id: "spokenLanguages", match: /languages? (spoken|you speak)|what languages|language skills|langues parlees/,
+    exclude: PROGRAMMING,
     answer: (c) => {
       const langs = get(c.profile, "spokenLanguages");
       if (!Array.isArray(langs) || !langs.length) return { needsUser: true, reason: "No languages in profile" };
-      return { value: langs.map((l) => (typeof l === "object" && l && !Array.isArray(l) ? `${l.language} (${l.level})` : String(l))).join(", ") };
+      return { value: langs.map(spokenLanguageText).filter(Boolean).join(", ") };
+    } },
+
+  // ---- one spoken language per block (Workday "Language 1": language, fluent?, levels) ----
+  { id: "langFluent", section: "languages", sectionOnly: true, match: /fluent in (this|the) language|i am fluent|native (speaker|language)|mother tongue|first language|langue maternelle/, exclude: PROGRAMMING,
+    answer: (c) => {
+      const fluent = isFluent(get(c.profile, lang(c)));
+      if (fluent === null) return { needsUser: true, reason: "Your profile doesn't say if you're fluent in this language" };
+      return { value: fluent ? "Yes" : "No", options: fluent ? ["Oui"] : ["Non"], strict: true };
+    } },
+  { id: "langOverall", section: "languages", sectionOnly: true, match: /overall|general (level|proficiency)|global/, exclude: PROGRAMMING,
+    answer: (c) => langLevel(c, "overall") },
+  { id: "langReading", section: "languages", sectionOnly: true, match: /\bread(ing)?\b|comprehension|\blecture\b/, exclude: PROGRAMMING,
+    answer: (c) => langLevel(c, "reading") },
+  { id: "langSpeaking", section: "languages", sectionOnly: true, match: /\bspeak(ing)?\b|\bspoken\b|\boral\b|conversation|\bparle\b|expression orale/, exclude: PROGRAMMING,
+    answer: (c) => langLevel(c, "speaking") },
+  { id: "langWriting", section: "languages", sectionOnly: true, match: /\bwrit(e|ing|ten)\b|\becrit|redaction/, exclude: PROGRAMMING,
+    answer: (c) => langLevel(c, "writing") },
+  { id: "langLevel", section: "languages", sectionOnly: true, match: /proficien|fluency|\blevel\b|competenc|abilit|\bskill|niveau|maitrise|assessment/, exclude: PROGRAMMING,
+    answer: (c) => langLevel(c, "overall") },
+  { id: "langName", section: "languages", sectionOnly: true, match: /\blanguages?\b|\blangues?\b/, exclude: PROGRAMMING,
+    answer: (c) => {
+      const name = str(c.profile, `${lang(c)}.language`);
+      if (!name) return { needsUser: true, reason: "No language for this entry in your profile" };
+      return { value: name, options: LANGUAGE_ALIASES[normalize(name)] ?? [], strict: true };
     } },
 ];
+
+/** Wording for a free-text "languages spoken" box, e.g. "French (Advanced)". */
+const LEVEL_TEXT: Record<LanguageLevel, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced", native: "Fluent" };
+
+const lang = (c: RuleContext) => `spokenLanguages.${c.langIndex ?? 0}`;
+
+/** Other names sites use for a language ("Chinese" for Mandarin). */
+const LANGUAGE_ALIASES: Record<string, string[]> = {
+  mandarin: ["Chinese (Mandarin)", "Mandarin Chinese", "Chinese - Mandarin", "Chinese"],
+  cantonese: ["Chinese (Cantonese)", "Cantonese Chinese", "Chinese - Cantonese", "Chinese"],
+  chinese: ["Mandarin", "Chinese (Mandarin)", "Mandarin Chinese"],
+  persian: ["Farsi"], farsi: ["Persian"],
+  filipino: ["Tagalog"], tagalog: ["Filipino"],
+  french: ["Français", "Francais"], english: ["Anglais"], spanish: ["Español", "Espagnol"],
+};
+
+/** How sites word each level: exact names first, close ones (filled yellow) as fallbacks. */
+const LEVEL_OPTIONS: Record<LanguageLevel, { value: string; options: string[]; fallbacks: string[] }> = {
+  native: { value: "Native", options: ["Fluent", "Native or Bilingual", "Native or bilingual proficiency", "Bilingual", "Native speaker", "Mother tongue", "Expert", "Langue maternelle", "Courant"], fallbacks: ["Full professional proficiency"] },
+  advanced: { value: "Advanced", options: ["Proficient", "Professional working proficiency", "Full professional proficiency", "Very good", "Avancé", "Avance"], fallbacks: [] },
+  intermediate: { value: "Intermediate", options: ["Conversational", "Limited working proficiency", "Working knowledge", "Good", "Moderate", "Intermédiaire", "Intermediaire"], fallbacks: [] },
+  beginner: { value: "Beginner", options: ["Basic", "Elementary", "Elementary proficiency", "Novice", "Débutant", "Debutant", "Notions"], fallbacks: ["Classroom Study"] },
+};
+
+function langLevel(c: RuleContext, skill: LanguageSkill): Answer {
+  const entry = get(c.profile, lang(c));
+  const name = str(c.profile, `${lang(c)}.language`) ?? "this language";
+  if (!entry) return { needsUser: true, reason: "No language for this entry in your profile" };
+  const lv = languageLevel(entry, skill);
+  if (!lv) return { needsUser: true, reason: `No ${skill} level for ${name} in your profile` };
+  return { ...LEVEL_OPTIONS[lv], strict: true };
+}
+
+function spokenLanguageText(l: unknown): string {
+  if (typeof l !== "object" || !l || Array.isArray(l)) return String(l ?? "");
+  const name = String((l as { language?: unknown }).language ?? "").trim();
+  const level = languageLevel(l as never, "overall");
+  return name && level ? `${name} (${LEVEL_TEXT[level]})` : name;
+}
+
+/** Chrome's storage hands keys back alphabetically, so categories go in résumé order. */
+const SKILL_ORDER = ["programmingLanguages", "languages", "frameworks", "libraries", "databasesAndTesting", "databases", "testing", "tools", "cloud", "engineering"];
+
+/** All skills, category by category, without duplicates. Spoken languages aren't skills here. */
+function allSkills(profile: Profile): string[] {
+  const skills = get(profile, "skills");
+  const rank = (k: string) => (SKILL_ORDER.includes(k) ? SKILL_ORDER.indexOf(k) : SKILL_ORDER.length);
+  const lists = Array.isArray(skills)
+    ? [skills]
+    : skills && typeof skills === "object"
+      ? Object.keys(skills).sort((a, b) => rank(a) - rank(b)).map((k) => (skills as Record<string, unknown>)[k])
+      : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of lists) {
+    for (const s of Array.isArray(list) ? list : [list]) {
+      const name = typeof s === "string" ? s.trim() : "";
+      // Plain lowercase, not normalize(): "C", "C++" and "C#" are different skills.
+      if (name && !seen.has(name.toLowerCase())) {
+        seen.add(name.toLowerCase());
+        out.push(name);
+      }
+    }
+  }
+  return out;
+}
 
 function dateAnswer(c: RuleContext, path: string, what: string): Answer {
   const a = fromProfile(c, path, what);

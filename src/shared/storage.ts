@@ -1,3 +1,4 @@
+import { migrateProfile } from "./languages";
 import { DEFAULT_SETTINGS, type LearnedAnswer, type Profile, type Settings } from "./types";
 
 // Everything lives in chrome.storage.local: it never leaves this browser.
@@ -9,7 +10,8 @@ const KEYS = {
 
 export async function getProfile(): Promise<Profile | null> {
   const r = await chrome.storage.local.get(KEYS.profile);
-  return (r[KEYS.profile] as Profile | undefined) ?? null;
+  const p = r[KEYS.profile] as Profile | undefined;
+  return p ? migrateProfile(p) : null;
 }
 
 export async function saveProfile(profile: Profile): Promise<void> {

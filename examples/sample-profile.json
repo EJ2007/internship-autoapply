@@ -164,7 +164,7 @@
     }
   ],
   "skills": {
-    "languages": [
+    "programmingLanguages": [
       "Java",
       "Python",
       "C",
@@ -189,15 +189,27 @@
   "spokenLanguages": [
     {
       "language": "English",
-      "level": "Native"
+      "fluent": true,
+      "overall": "native",
+      "speaking": "native",
+      "reading": "native",
+      "writing": "native"
     },
     {
       "language": "French",
-      "level": "Fluent"
+      "fluent": true,
+      "overall": "native",
+      "speaking": "native",
+      "reading": "native",
+      "writing": "native"
     },
     {
       "language": "Spanish",
-      "level": "Intermediate"
+      "fluent": false,
+      "overall": "intermediate",
+      "speaking": "intermediate",
+      "reading": "advanced",
+      "writing": "beginner"
     }
   ],
   "awards": [

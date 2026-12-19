@@ -1,4 +1,4 @@
-import { comboOffers, comboValue, fillCombobox } from "./combobox";
+import { comboOffers, comboValue, fillCombobox, fillTags } from "./combobox";
 import { choicesOf, chooseOption, isPlaceholder } from "./choose";
 import { OTHER_JOB, planJobs } from "./experience";
 import { answerOf, describeKeywords, findSaved, isLearnable, learnKey, LEARNED_RULE, SEPARATOR } from "./learn";
@@ -77,32 +77,41 @@ function currentValue(f: Field): string {
 }
 
 /**
- * Tracks which education entry each block of the form is for. Seeing "School"
- * (or degree / program) a second time means a new block has started.
+ * Tracks which entry of a repeated section (schools, languages) each box is for.
+ * Seeing a block's first question ("School", "Language") again means a new block.
  */
-class EducationBlocks {
+class EntryBlocks {
   index = 0;
+  /** How many blocks the form has, as far as we've seen. */
+  count = 0;
   private seen = new Set<string>();
 
-  /** usableCache lives for the whole fill: deciding needs a look in the degree list, done once. */
-  constructor(private ctx: RuleContext, private fields: Field[], private usableCache: Map<number, boolean>) {}
+  constructor(private starters: string[]) {}
 
   enter(ruleId: string, el: HTMLElement) {
-    // Numbered entries ("Education 2", as on Workday) say which entry a box is in.
+    // Numbered entries ("Education 2", "Language 1", as on Workday) say which entry a box is in.
     const numbered = /\b(\d{1,2})$/.exec(normalize(headingOf(el)));
     if (numbered && Number(numbered[1]) >= 1) {
       const index = Number(numbered[1]) - 1;
       if (index !== this.index) this.seen.clear();
       this.index = index;
-      if (["school", "degree", "program"].includes(ruleId)) this.seen.add(ruleId);
-      return;
+      if (this.starters.includes(ruleId)) this.seen.add(ruleId);
+    } else if (this.starters.includes(ruleId)) {
+      if (this.seen.has(ruleId)) {
+        this.index++;
+        this.seen.clear();
+      }
+      this.seen.add(ruleId);
     }
-    if (!["school", "degree", "program"].includes(ruleId)) return;
-    if (this.seen.has(ruleId)) {
-      this.index++;
-      this.seen.clear();
-    }
-    this.seen.add(ruleId);
+    this.count = Math.max(this.count, this.index + 1);
+  }
+}
+
+/** Education entries; optional ones (a DEC) are used only if the site offers that degree. */
+class EducationBlocks extends EntryBlocks {
+  /** usableCache lives for the whole fill: deciding needs a look in the degree list, done once. */
+  constructor(private ctx: RuleContext, private fields: Field[], private usableCache: Map<number, boolean>) {
+    super(["school", "degree", "program"]);
   }
 
   /** Optional entries (a Quebec DEC) need a matching option in the site's degree dropdown. */
@@ -182,6 +191,9 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
   if (f.kind === "checkbox") {
     const q = normalize(f.texts.map((t) => t.text).join(" "));
     if (CONSENT.test(q)) return skip("Agreements are left for you");
+    if (m && m.strength === "strong" && "value" in m.answer && m.answer.value === "No" && m.answer.strict) {
+      return { status: "skipped", reason: "Left unticked: your profile says no", ruleId };
+    }
     // Tick "I am 18 or older" style boxes only when the answer is a clear yes.
     if (!m || m.strength !== "strong" || !("value" in m.answer) || m.answer.value !== "Yes" || m.answer.unsure || /\b(not|no)\b/.test(q)) {
       return skip("Checkbox left for you");
@@ -212,6 +224,11 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
     if (!(await fillDateParts(f.segments!, want.values))) return needs("The box didn't take the date: please check it");
     value = want.values.join("/");
     if (want.noDay) check ??= "Your profile has no exact day, used the 1st";
+  } else if (f.kind === "combobox" && a.list && f.el instanceof HTMLInputElement) {
+    const { missing } = await fillTags(f.el, a.list);
+    if (missing.length === a.list.length) return needs("The box didn't take your skills: please add them");
+    value = a.list.filter((x) => !missing.includes(x)).join(", ");
+    if (missing.length) check = `Couldn't add ${missing.join(", ")}: please add ${missing.length > 1 ? "them" : "it"}`;
   } else if (f.kind === "combobox") {
     const r = await fillCombobox(f.el, a);
     if ("failed" in r) return needs(r.failed);
@@ -254,6 +271,7 @@ async function fillField(f: Field, m: Match | null, unmatchedReason: string): Pr
 export const ADD_BUTTON = {
   education: /^add( an| another)? (education|school|degree)( entry)?$/,
   experience: /^add( an?| another| more| new)? ((work|professional|employment) )?(experience|job|employment|position|employer|history)( history| entry)?$/,
+  languages: /^add( an?| another| more| new)? (spoken )?languages?( skills?| entry)?$/,
 };
 
 /** The "Add another education / job" button, if the form has one. */
@@ -283,6 +301,11 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
   /** What we did to each field, so later passes don't mistake our values for existing ones. */
   const done = new Map<string, Outcome>();
   let results: { field: Field; outcome: Outcome; inJobBlock: boolean }[] = [];
+  const spoken = get(ctx.profile, "spokenLanguages");
+  const languageCount = Array.isArray(spoken) ? spoken.length : 0;
+  let openedLanguages = false;
+  /** How many language blocks there were when we last pressed "Add". */
+  let langBlocksAtAdd = -1;
   let addedEducation = false;
   let openedEducation = false;
   const usableCache = new Map<number, boolean>();
@@ -294,6 +317,8 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
   for (let pass = 0; pass < maxPasses; pass++) {
     const fields = scanFields();
     const blocks = new EducationBlocks(ctx, fields, usableCache);
+    const langBlocks = new EntryBlocks(["langName"]);
+    let sawLanguages = false;
     const jobs = planJobs(fields, ctx, currentValue);
     let changed = false;
     let sawDegree = false;
@@ -321,6 +346,13 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
           m = matchField(field, { ...ctx, eduIndex: blocks.index });
         }
       }
+      const inLanguages = sectionOf(field.el) === "languages";
+      if (inLanguages) sawLanguages = true;
+      if (inLanguages && !("unmatched" in m) && m.rule.section === "languages") {
+        langBlocks.enter(m.rule.id, field.el);
+        extraBlock = langBlocks.index >= languageCount;
+        m = matchField(field, { ...ctx, langIndex: langBlocks.index });
+      }
       const job = jobs.jobOf.get(field);
       if (job !== undefined && job !== OTHER_JOB) {
         extraBlock = !get(ctx.profile, `experience.${job}`);
@@ -340,10 +372,18 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       const before = done.get(doneKey);
       const hasValue = currentValue(field) !== "";
       let outcome: Outcome;
-      if (hasValue) {
+      // A tag box (skills) may already hold some items, e.g. from the résumé: add the rest.
+      const tagBox = field.kind === "combobox" && !!match && "value" in match.answer && !!match.answer.list;
+      if (tagBox && before) {
+        outcome = before;
+      } else if (tagBox) {
+        outcome = await fillField(field, match, "");
+        if (outcome.value !== undefined) changed = true;
+      } else if (hasValue) {
         outcome = before?.value !== undefined ? before : reviewExisting(field, match);
       } else if (extraBlock) {
-        outcome = { status: field.required ? "needs-user" : "skipped", reason: job === undefined ? "No matching school entry" : "No more jobs in your profile" };
+        const reason = inLanguages ? "No more languages in your profile" : job === undefined ? "No matching school entry" : "No more jobs in your profile";
+        outcome = { status: field.required ? "needs-user" : "skipped", reason };
       } else if (job === OTHER_JOB) {
         outcome = { status: field.required ? "needs-user" : "skipped", reason: "This job isn't in your profile" };
       } else if (
@@ -362,7 +402,8 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
         }
       }
       done.set(doneKey, outcome);
-      results.push({ field, outcome, inJobBlock: job !== undefined });
+      // Per-entry answers (a job, a language) aren't offered for saving.
+      results.push({ field, outcome, inJobBlock: job !== undefined || (inLanguages && !("unmatched" in m) && m.rule.section === "languages") });
     }
 
     // Education that starts as just an "Add" button (Workday): open the first entry.
@@ -387,6 +428,25 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       const add = addButton("experience");
       if (add) {
         jobBlocksAtAdd = jobs.blocks;
+        maxPasses += 3;
+        add.click();
+        changed = true;
+      }
+    }
+    // Languages: open the first entry if there's only an "Add" button, then one more per language.
+    if (!changed && languageCount && !openedLanguages && !sawLanguages) {
+      openedLanguages = true;
+      const add = addButton("languages");
+      if (add) {
+        add.click();
+        maxPasses += 2;
+        changed = true;
+      }
+    }
+    if (!changed && sawLanguages && langBlocks.count && langBlocks.count < languageCount && langBlocks.count > langBlocksAtAdd) {
+      const add = addButton("languages");
+      if (add) {
+        langBlocksAtAdd = langBlocks.count;
         maxPasses += 3;
         add.click();
         changed = true;

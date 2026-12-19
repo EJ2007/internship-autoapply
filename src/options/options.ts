@@ -1,4 +1,5 @@
 import { getLearnedAnswers, getProfile, getSettings, saveLearnedAnswers, saveProfile, saveSettings } from "../shared/storage";
+import { LANGUAGE_LEVEL_LABELS, LANGUAGE_LEVELS, LANGUAGE_SKILLS, migrateProfile, toLanguageLevel } from "../shared/languages";
 import type { Json, JsonObject, LearnedAnswer, Profile } from "../shared/types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -43,6 +44,11 @@ function blankLike(v: Json): Json {
   return "";
 }
 
+/** A level field inside a spokenLanguages entry ({ language, overall, speaking, ... }). */
+function isLanguageLevel(parent: JsonObject | Json[], key: string | number): boolean {
+  return !Array.isArray(parent) && "language" in parent && (LANGUAGE_SKILLS as readonly (string | number)[]).includes(key);
+}
+
 // ---------- renderer ----------
 // Renders any JSON shape: objects -> fieldsets, string lists -> comma lists,
 // object lists -> repeatable cards. Keys starting with "_" are shown as notes.
@@ -70,7 +76,16 @@ function renderValue(parent: JsonObject | Json[], key: string | number, label: s
   lab.textContent = label;
   row.appendChild(lab);
 
-  if (typeof value === "boolean") {
+  if (isLanguageLevel(parent, key)) {
+    // Spoken-language levels: one of four choices, blank = use the overall level.
+    const sel = document.createElement("select");
+    const blank = key === "overall" ? "— not set —" : "— same as overall —";
+    sel.add(new Option(blank, ""));
+    for (const lv of LANGUAGE_LEVELS) sel.add(new Option(LANGUAGE_LEVEL_LABELS[lv], lv));
+    sel.value = toLanguageLevel(value) ?? "";
+    sel.onchange = () => set(sel.value);
+    row.appendChild(sel);
+  } else if (typeof value === "boolean") {
     const cb = document.createElement("input");
     cb.type = "checkbox";
     cb.checked = value;
@@ -261,7 +276,7 @@ els.importInput.onchange = async () => {
   try {
     const parsed = JSON.parse(await file.text()) as Json;
     if (!isObject(parsed)) throw new Error("The file must contain a JSON object.");
-    draft = parsed;
+    draft = migrateProfile(parsed);
     await saveProfile(draft);
     renderProfile();
     setDirty(false, `Imported ${file.name} ✓`);
