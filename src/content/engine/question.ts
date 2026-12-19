@@ -127,11 +127,29 @@ export function displayLabel(texts: QuestionText[]): string {
 const DATE_PART = /^(month|year|mm|yyyy|mois|annee)$/;
 
 /** For a split date, "From" + "Month" -> "From Month". */
+/** Screen-reader notes and format hints that label a date group without naming it. */
+const NOT_A_DATE_NAME = /^current value is\b|^(mm|dd|jj|yyyy|aaaa)([\s/.-]+(mm|dd|jj|yyyy|aaaa))*$/i;
+
+/**
+ * The name of the date a box belongs to ("From"). Looks outward through the
+ * groups around it, skipping labels like Workday's "current value is YYYY"
+ * (the real name is in the fieldset's legend one level out).
+ */
+export function dateGroupName(el: HTMLElement): string {
+  let group = el.closest<HTMLElement>("fieldset, [role='group']");
+  for (let depth = 0; group && depth < 4; depth++, group = group.parentElement?.closest<HTMLElement>("fieldset, [role='group']") ?? null) {
+    const legend = Array.from(group.children).find((c) => c.tagName === "LEGEND") ?? null;
+    for (const name of [textOf(legend), byIds(group.getAttribute("aria-labelledby")), cleanText(group.getAttribute("aria-label"))]) {
+      if (name && !NOT_A_DATE_NAME.test(name)) return name;
+    }
+  }
+  return textOf(el.closest("[data-automation-id^='formField']")?.querySelector("label") ?? null);
+}
+
 export function dateGroupText(el: HTMLElement, texts: QuestionText[]): QuestionText | null {
   const part = texts.find((t) => t.strength === "strong" && DATE_PART.test(normalize(t.text)));
-  const group = part && el.closest("fieldset, [role='group']");
-  if (!group) return null;
-  const name = textOf(group.querySelector("legend")) || byIds(group.getAttribute("aria-labelledby")) || cleanText(group.getAttribute("aria-label"));
+  if (!part || !el.closest("fieldset, [role='group']")) return null;
+  const name = dateGroupName(el);
   return name ? { text: `${name} ${part.text}`, strength: "strong" } : null;
 }
 
@@ -209,11 +227,7 @@ export function segmentPart(el: HTMLElement): DatePart | null {
 /** The question for a split date: the group's own label ("From"), then the first box's texts. */
 export function dateQuestionTexts(group: HTMLElement, first: HTMLElement): QuestionText[] {
   const out: QuestionText[] = [];
-  const name =
-    byIds(group.getAttribute("aria-labelledby")) ||
-    cleanText(group.getAttribute("aria-label")) ||
-    textOf(group.querySelector("legend")) ||
-    textOf(group.closest("[data-automation-id^='formField']")?.querySelector("label") ?? null);
+  const name = dateGroupName(first);
   if (name) out.push({ text: name, strength: "strong" });
   for (const t of questionTexts(first)) if (!out.some((o) => o.text === t.text)) out.push(t);
   return out;

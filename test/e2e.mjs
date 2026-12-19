@@ -453,10 +453,58 @@ try {
     assert.deepEqual([await text("#from-d"), await text("#to-d")], ["2025", "2029"]);
   });
   await check("workday: degree picked, GPA filled, nothing red, never submitted", async () => {
-    assert.equal(await val("degree"), "Bachelors");
+    assert.equal(await text("#degree"), "Bachelors");
     assert.equal(await val("gpa"), "3.7");
-    assert.deepEqual(rW.items.filter((i) => i.status === "needs-user").map((i) => i.label), []);
+    assert.deepEqual(rW.items.filter((i) => i.status === "needs-user" && !/GPA/.test(i.reason ?? "")).map((i) => i.label), []); // the DEC entry has no GPA
     assert.equal(await page.evaluate(() => window.submits), 0);
+  });
+
+  await page.goto(`${base}/workday-education.html?add`);
+  await fill();
+  await check("workday: education that starts as only an Add button is opened and filled", async () => {
+    assert.equal(await text("#school-pill"), "Concordia University");
+    assert.equal(await text("#fos-pill"), "Computer Engineering");
+    assert.deepEqual([await text("#from-d"), await text("#to-d")], ["2025", "2029"]);
+    assert.equal(await text("#degree"), "Bachelors");
+  });
+
+  for (const mode of ["nomatch", "ignore"]) {
+    await page.goto(`${base}/workday-education.html?fos=${mode}`);
+    const rL = await fill();
+    await check(`workday: long Field of Study list (${mode}) settles on the fallback, no endless searching`, async () => {
+      assert.equal(await text("#fos-pill"), "Electrical Engineering");
+      const item = rL.items.find((i) => i.label === "Field of Study");
+      assert.equal(item.status, "uncertain");
+      const searches = (await page.evaluate(() => window.searches)).filter((x) => x.startsWith("fos:"));
+      assert.ok(searches.length <= 5, `searched ${searches.length} times: ${searches.join(", ")}`);
+      if (mode === "nomatch") assert.ok(searches.includes("fos:electrical engineering"), "the fallback was searched for");
+    });
+  }
+
+  await page.goto(`${base}/workday-education.html`);
+  const rTwo = await fill();
+  await check("workday: second entry (optional DEC) gets its own school, degree, field and years", async () => {
+    assert.deepEqual(
+      [await text("#school2-pill"), await text("#degree2"), await text("#fos2-pill"), await text("#from2-d"), await text("#to2-d")],
+      ["Dawson College", "College Diploma", "Pure and Applied Science", "2023", "2025"],
+    );
+    assert.equal(await text("#degree"), "Bachelors", "the first entry's degree is untouched");
+    const schoolSearches = (await page.evaluate(() => window.searches)).filter((x) => x.startsWith("school"));
+    assert.deepEqual(schoolSearches, ["school:concordia", "school2:dawson"], "each school searched once (the site picked a lone result itself)");
+    assert.deepEqual(rTwo.items.filter((i) => i.status === "needs-user" && !/GPA/.test(i.reason ?? "")).map((i) => i.label), []);
+  });
+
+  await page.goto(`${base}/workday-education.html?nopas`);
+  const rNo = await fill();
+  await check("workday: second entry's field not offered: searched for, then left blank (never the first entry's)", async () => {
+    assert.equal(await text("#fos2-pill"), "");
+    assert.equal(await val("fos2"), "", "no search text left behind");
+    assert.equal(await text("#fos-pill"), "Computer Engineering");
+    const fos2 = (await page.evaluate(() => window.searches)).filter((x) => x.startsWith("fos2:"));
+    assert.ok(fos2.includes("fos2:pure and applied"), `searched: ${fos2.join(", ")}`);
+    assert.ok(!fos2.some((x) => /computer|electrical/.test(x)), "never searched the first entry's answers");
+    const item = rNo.items.filter((i) => i.label === "Field of Study")[1];
+    assert.equal(item.status, "needs-user");
   });
 
   // ---------- searchable dropdowns ----------

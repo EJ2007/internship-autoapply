@@ -11,13 +11,15 @@ const HEADING = "h1, h2, h3, h4, h5, h6, legend, [role='heading']";
 /** Headings inside a block that don't start a new topic: "From", "End date", "2". */
 export const EXPERIENCE_HEADING = /^(job|position|employer) \d+$|\b(experience|employment|work history|emplois?|professional history)\b/;
 export const EDUCATION_HEADING = /\b(education|academic|school|etudes|formation)\b/;
-export const MINOR_HEADING = /^(from|to|dates?|start( date)?|end( date)?|(entry )?\d+)$/;
+/** Labels of a date's parts, not headings of a section ("From", "To (Actual or Expected)"). */
+export const MINOR_HEADING = /^(from|to)( (date|month|year|actual|or|expected|anticipated|present|current))*$|^(dates?|start( date)?|end( date)?|(entry )?\d+)$/;
 export const QUESTION_HEADING = /\?\s*\*?\s*$|^(do|did|have|has|are|is|how|what|which|why|can|will)\b|\byears of\b/i;
 
 /** The text of the nearest heading above a field. */
-function headingOf(el: HTMLElement): string {
+export function headingOf(el: HTMLElement): string {
   let node: HTMLElement | null = el.parentElement;
-  for (let depth = 0; node && depth < 10; depth++, node = node.parentElement) {
+  // Workday nests some boxes 10+ levels below their entry's heading ("Education 2").
+  for (let depth = 0; node && depth < 20; depth++, node = node.parentElement) {
     const headings = Array.from(node.querySelectorAll<HTMLElement>(HEADING)).filter(
       (h) =>
         h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING &&

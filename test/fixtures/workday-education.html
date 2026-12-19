@@ -17,6 +17,7 @@
 <form id="app">
   <h2>Education</h2>
   <p>Type any four letters to narrow down the dropdown list for your most recent school, then press Enter.</p>
+  <div id="edu1">
   <h3>Education 1</h3>
   <div data-automation-id="formField-school">
     <label id="school-lbl">School or University <span>*</span></label>
@@ -26,29 +27,40 @@
       <span data-automation-id="promptIcon">☰</span>
     </div>
   </div>
-  <label for="degree">Degree *</label>
-  <select id="degree"><option value="">Select One</option><option>High School</option><option>Bachelors</option><option>Masters</option></select>
+  <div data-automation-id="formField-degree" style="position:relative">
+    <label for="degree">Degree <abbr>*</abbr></label>
+    <button id="degree" type="button" aria-haspopup="listbox" aria-label="Degree Select One Required" value="">Select One</button>
+    <input type="text" style="display:none" />
+  </div>
   <div data-automation-id="formField-fieldOfStudy">
     <label id="fos-lbl">Field of Study</label>
+    <!-- As deep as on Capital One: 10 levels below the "Education 1" heading -->
+    <div><div><div><div><div><div><div><div><div><div>
     <div class="box" data-automation-id="multiselectInputContainer">
       <span id="fos-pill"></span>
       <input id="fos" type="text" aria-labelledby="fos-lbl" />
       <span data-automation-id="promptIcon">☰</span>
     </div>
+    </div></div></div></div></div></div></div></div></div></div>
   </div>
   <label for="gpa">Overall Result (GPA)</label>
   <input id="gpa" />
   <div style="display:flex; gap:30px">
-    <div><label id="from-lbl">From</label>
-      <div role="group" aria-labelledby="from-lbl"><span class="seg"><input id="from" type="text" role="spinbutton" aria-valuetext="YYYY" data-automation-id="dateSectionYear-input" /><span id="from-d">YYYY</span></span></div></div>
-    <div><label id="to-lbl">To (Actual or Expected)</label>
-      <div role="group" aria-labelledby="to-lbl"><span class="seg"><input id="to" type="text" role="spinbutton" aria-valuetext="YYYY" data-automation-id="dateSectionYear-input" /><span id="to-d">YYYY</span></span></div></div>
+    <div data-automation-id="formField-firstYearAttended"><fieldset style="border:0;padding:0;margin:0"><legend><label id="from-lbl">From</label></legend>
+      <div><div id="from-note" hidden>current value is YYYY</div>
+      <div role="group" data-automation-id="dateInputWrapper" aria-labelledby="from-note"><span class="seg"><span id="from-d" data-automation-id="dateSectionYear-display">YYYY</span><input id="from" type="text" role="spinbutton" aria-label="Year" aria-valuemin="1" aria-valuemax="9999" aria-valuetext="YYYY" data-automation-id="dateSectionYear-input" /></span></div></div></fieldset></div>
+    <div data-automation-id="formField-lastYearAttended"><fieldset style="border:0;padding:0;margin:0"><legend><label id="to-lbl">To (Actual or Expected)</label></legend>
+      <div><div id="to-note" hidden>current value is YYYY</div>
+      <div role="group" data-automation-id="dateInputWrapper" aria-labelledby="to-note"><span class="seg"><span id="to-d" data-automation-id="dateSectionYear-display">YYYY</span><input id="to" type="text" role="spinbutton" aria-label="Year" aria-valuemin="1" aria-valuemax="9999" aria-valuetext="YYYY" data-automation-id="dateSectionYear-input" /></span></div></div></fieldset></div>
   </div>
-  <button type="button">Add Another</button>
+  </div>
+  <button type="button" id="another" data-automation-id="add-button">Add Another</button>
   <button type="submit">Save and Continue</button>
 </form>
 <script>
   const $ = (id) => document.getElementById(id);
+  // Copy of an empty entry, for "Add Another" (taken before anything is filled).
+  const entryTemplate = $("edu1").outerHTML;
   window.submits = 0; window.searches = [];
   $("app").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
   // Enter-to-search box with a server-like delay; the choice shows as a tag and the box empties.
@@ -65,6 +77,12 @@
         hide();
         const words = q.split(/\s+/).filter(Boolean);
         const found = all.filter((o) => words.every((w) => o.toLowerCase().includes(w)));
+        // Like Workday: a search with exactly one result chooses it right away.
+        if (found.length === 1) {
+          $(`${id}-pill`).innerHTML = `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${found[0]}, press delete to clear"><span data-automation-id="promptOption">${found[0]}</span></span></li></ul>`;
+          input.value = "";
+          return;
+        }
         list = document.createElement("div");
         list.className = "list";
         list.setAttribute("data-automation-id", "activeListContainer");
@@ -74,7 +92,7 @@
           d.setAttribute("data-automation-label", o);
           d.textContent = o;
           d.addEventListener("click", () => {
-            $(`${id}-pill`).innerHTML = `<span class="pill" data-automation-id="selectedItem"><span data-automation-id="promptOption">${o}</span></span>`;
+            $(`${id}-pill`).innerHTML = `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${o}, press delete to clear"><span data-automation-id="promptOption">${o}</span></span></li></ul>`;
             input.value = "";
             hide();
           });
@@ -84,18 +102,120 @@
       }, 300);
     });
   }
-  prompt("school", ["Concordia University", "Concordia University of Edmonton", "McGill University", "Other"]);
-  prompt("fos", ["Computer Engineering", "Computer Science", "Software Engineering", "Electrical Engineering"]);
-  // Year-only boxes: only key presses count, and only the "YYYY" text on top changes.
-  for (const id of ["from", "to"]) {
-    let y = "";
-    $(id).addEventListener("keydown", (e) => {
-      if (/^\d$/.test(e.key)) { y = (y + e.key).slice(0, 4); e.preventDefault(); }
-      else if (e.key === "Backspace") { y = ""; e.preventDefault(); }
-      else return;
-      $(`${id}-d`).textContent = y || "YYYY";
+  const SCHOOLS = ["Concordia University", "Concordia University of Edmonton", "McGill University", "Dawson College", "Other"];
+  // ?nopas: like Capital One, nothing close to "Pure and Applied Science" is offered.
+  const FIELDS = ["Computer Engineering", "Computer Science", "Software Engineering", "Electrical Engineering", "Pure and Applied Science", "Actuarial Science", "Political Science"]
+    .filter((f) => !(new URLSearchParams(location.search).has("nopas") && f === "Pure and Applied Science"));
+  prompt("school", SCHOOLS);
+  // ?fos=nomatch|ignore: like Capital One's Field of Study, a long alphabetical list with no
+  // exact answer. nomatch: a search with no hits says so and shows everything; ignore: the
+  // search text is ignored and everything is shown. Only the rows in view are drawn.
+  const fosMode = new URLSearchParams(location.search).get("fos");
+  if (fosMode) longList("fos", fosMode);
+  else prompt("fos", FIELDS);
+  function longList(id, mode) {
+    const subjects = ["Accounting", "Actuarial Science", "Advertising", "Aerospace Engineering", "Agriculture", "Anthropology", "Architecture", "Art History", "Astronomy", "Biochemistry", "Biology", "Biomedical Engineering", "Botany", "Business", "Chemical Engineering", "Chemistry", "Civil Engineering", "Classics", "Communications", "Computer and Information Science", "Computer Graphics", "Dance", "Dentistry", "Economics", "Education", "Electrical Engineering", "English", "Environmental Science", "Finance", "Geography", "Geology", "History", "Industrial Engineering", "Journalism", "Law", "Linguistics", "Marketing", "Mathematics", "Mechanical Engineering", "Music", "Nursing", "Philosophy", "Physics", "Political Science", "Psychology", "Sociology", "Statistics", "Theatre", "Zoology"];
+    const all = subjects.flatMap((x) => [x, `${x} Studies`]).sort();
+    const input = $(id), box = input.parentElement, ROW = 24;
+    let list = null;
+    const pick = (o) => { $(`${id}-pill`).innerHTML = `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${o}, press delete to clear"><span data-automation-id="promptOption">${o}</span></span></li></ul>`; input.value = ""; list?.remove(); list = null; };
+    input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      const q = input.value.trim().toLowerCase();
+      window.searches.push(`${id}:${q}`);
+      setTimeout(() => {
+        list?.remove();
+        const found = mode === "ignore" ? [] : all.filter((o) => o.toLowerCase().includes(q));
+        const rows = found.length ? found : all;
+        list = document.createElement("div");
+        list.className = "list";
+        list.innerHTML = `${found.length || mode === "ignore" ? "" : "<div>No matches found</div>"}<div data-automation-id="activeListContainer" style="height:${ROW * 8}px; overflow-y:auto; position:relative"><div style="height:${rows.length * ROW}px"></div></div>`;
+        const scroller = list.querySelector("[data-automation-id=activeListContainer]");
+        const draw = () => {
+          scroller.querySelectorAll("[role=option]").forEach((o) => o.remove());
+          const from = Math.floor(scroller.scrollTop / ROW);
+          rows.slice(from, from + 9).forEach((o, k) => {
+            const d = document.createElement("div");
+            d.setAttribute("role", "option");
+            d.setAttribute("data-automation-id", "menuItem");
+            d.style.cssText = `position:absolute; top:${(from + k) * ROW}px; height:${ROW}px; left:0; right:0`;
+            d.textContent = o;
+            d.addEventListener("click", () => pick(o));
+            scroller.appendChild(d);
+          });
+        };
+        scroller.addEventListener("scroll", draw);
+        box.appendChild(list);
+        draw();
+      }, 300);
     });
-    $(id).addEventListener("input", () => { $(id).value = ""; });
+  }
+  // Year-only boxes: only key presses count, and only the "YYYY" text on top changes.
+  // Year boxes as on Capital One: the shown year follows the box's value; a simulated
+  // Backspace does nothing; "current value is …" is what the group is labelled with.
+  function yearBox(id) {
+    const input = $(id);
+    input.addEventListener("input", () => {
+      const y = input.value.replace(/\D/g, "").slice(-4);
+      if (input.value !== y) input.value = y;
+      $(`${id}-d`).textContent = y || "YYYY";
+      input.setAttribute("aria-valuetext", y || "YYYY");
+      $(`${id}-note`).textContent = `current value is ${y || "YYYY"}`;
+    });
+  }
+  yearBox("from");
+  yearBox("to");
+  // Degree list: opens on click, options are role="option"; picking one shows it on the button.
+  degreeList("degree");
+  function degreeList(id) {
+    const btn = $(id);
+    let list = null;
+    const shut = () => { list?.remove(); list = null; btn.setAttribute("aria-expanded", "false"); };
+    // Like Workday: Escape or a click elsewhere closes the list; leaving the button alone doesn't.
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
+    document.addEventListener("mousedown", (e) => { if (list && !btn.parentElement.contains(e.target)) shut(); });
+    btn.addEventListener("click", () => {
+      if (list) { shut(); return; }
+      btn.setAttribute("aria-expanded", "true");
+      list = document.createElement("ul");
+      list.setAttribute("role", "listbox");
+      list.className = "list";
+      for (const o of ["Select One", "Non-Degree/Certification Program", "Associate's Degree/Cegep", "Post Graduate", "High School/GED/Equivalent", "College Diploma", "Bachelors", "Masters", "Doctoral"]) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.textContent = o;
+        li.addEventListener("click", () => { btn.textContent = o; btn.value = o === "Select One" ? "" : o; shut(); });
+        list.appendChild(li);
+      }
+      btn.parentElement.appendChild(list);
+    });
+  }
+  // "Add Another": a second entry like Workday's, with its own boxes.
+  $("another").addEventListener("click", () => {
+    if ($("edu2")) return;
+    const html = entryTemplate
+      .replace(/(id|for|aria-labelledby)="(school|fos|degree|gpa|from|to)(-[a-z]+)?"/g, '$1="$22$3"')
+      .replace('id="edu1"', 'id="edu2"')
+      .replace("Education 1", "Education 2");
+    $("edu1").insertAdjacentHTML("afterend", html);
+    prompt("school2", SCHOOLS);
+    prompt("fos2", FIELDS);
+    degreeList("degree2");
+    yearBox("from2");
+    yearBox("to2");
+  });
+  // ?add: like Capital One, Education starts as only an "Add" button.
+  if (new URLSearchParams(location.search).has("add")) {
+    const edu1 = $("edu1"), anchor = document.createComment("edu1");
+    edu1.replaceWith(anchor);
+    $("another").hidden = true;
+    const add = document.createElement("button");
+    add.type = "button";
+    add.textContent = "Add";
+    add.setAttribute("data-automation-id", "add-button");
+    anchor.after(add);
+    add.addEventListener("click", () => { add.replaceWith(edu1); $("another").hidden = false; });
   }
 </script>
 </body>

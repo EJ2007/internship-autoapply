@@ -105,7 +105,7 @@ How to read it:
 |---|---|---|
 | Work experience heading | Fields under it are filled per job | `(job / position / employer) #`, `experience`, `employment`, `work history`, `emplois?`, `professional history` |
 | Education heading | Fields under it are filled per school | `education`, `academic`, `school`, `etudes`, `formation` |
-| Minor heading | Ignored inside a section (doesn't start a new one) | `from`, `to`, `dates?`, `start( date)?`, `end( date)?`, `(entry )?#` |
+| Minor heading | Ignored inside a section (doesn't start a new one) | `(from / to)( (date / month / year / actual / or / expected / anticipated / present / current))*`, `dates?`, `start( date)?`, `end( date)?`, `(entry )?#` |
 | Question heading | A heading that is really a question doesn't start a section | `? *?`, `do`, `did`, `have`, `has`, `are`, `is`, `how`, `what`, `which`, `why`, `can`, `will`, `years of` |
 | Someone else's details | With a person word above, these mean "not you" | `name`, `email`, `e mail`, `courriel`, `phone`, `telephone`, `mobile`, `contact`, `address` |
 | Fields never filled | Site search, login, captcha… | `search`, `captcha`, `recaptcha`, `password`, `otp`, `verification code`, `coupon`, `promo`, `keyword` |

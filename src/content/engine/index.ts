@@ -4,7 +4,7 @@ import { OTHER_JOB, planJobs } from "./experience";
 import { answerOf, describeKeywords, findSaved, isLearnable, learnKey, LEARNED_RULE, SEPARATOR } from "./learn";
 import { fillAndCheck, fillDateParts, formatDate, formatNumber, segmentValues, shownValue } from "./fill";
 import type { Highlighter } from "./highlight";
-import { matchField, sectionOf, type Match } from "./match";
+import { headingOf, matchField, sectionOf, type Match } from "./match";
 import { get, variants } from "./profile";
 import { datePart, displayLabel, elementDatePart, segmentPart } from "./question";
 import type { RuleContext } from "./rules";
@@ -82,12 +82,21 @@ function currentValue(f: Field): string {
  */
 class EducationBlocks {
   index = 0;
-  private usableCache = new Map<number, boolean>();
   private seen = new Set<string>();
 
-  constructor(private ctx: RuleContext, private fields: Field[]) {}
+  /** usableCache lives for the whole fill: deciding needs a look in the degree list, done once. */
+  constructor(private ctx: RuleContext, private fields: Field[], private usableCache: Map<number, boolean>) {}
 
-  enter(ruleId: string) {
+  enter(ruleId: string, el: HTMLElement) {
+    // Numbered entries ("Education 2", as on Workday) say which entry a box is in.
+    const numbered = /\b(\d{1,2})$/.exec(normalize(headingOf(el)));
+    if (numbered && Number(numbered[1]) >= 1) {
+      const index = Number(numbered[1]) - 1;
+      if (index !== this.index) this.seen.clear();
+      this.index = index;
+      if (["school", "degree", "program"].includes(ruleId)) this.seen.add(ruleId);
+      return;
+    }
     if (!["school", "degree", "program"].includes(ruleId)) return;
     if (this.seen.has(ruleId)) {
       this.index++;
@@ -275,6 +284,8 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
   const done = new Map<string, Outcome>();
   let results: { field: Field; outcome: Outcome; inJobBlock: boolean }[] = [];
   let addedEducation = false;
+  let openedEducation = false;
+  const usableCache = new Map<number, boolean>();
   let quiet = 0;
   let maxPasses = MAX_PASSES;
   /** How many job blocks there were when we last pressed "Add". */
@@ -282,10 +293,11 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
 
   for (let pass = 0; pass < maxPasses; pass++) {
     const fields = scanFields();
-    const blocks = new EducationBlocks(ctx, fields);
+    const blocks = new EducationBlocks(ctx, fields, usableCache);
     const jobs = planJobs(fields, ctx, currentValue);
     let changed = false;
     let sawDegree = false;
+    let sawEducation = false;
     results = [];
     // Sites may redraw a field after it's filled, so identify fields by content, not by element.
     const counts = new Map<string, number>();
@@ -298,10 +310,11 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
 
     for (const field of fields) {
       const inEducation = sectionOf(field.el) === "education";
+      if (inEducation) sawEducation = true;
       let m = matchField(field, ctx);
       let extraBlock = false;
       if (inEducation && !("unmatched" in m)) {
-        blocks.enter(m.rule.id);
+        blocks.enter(m.rule.id, field.el);
         if (m.rule.id === "degree") sawDegree = true;
         if (blocks.index > 0) {
           extraBlock = !(await blocks.usable(blocks.index));
@@ -333,6 +346,11 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
         outcome = { status: field.required ? "needs-user" : "skipped", reason: job === undefined ? "No matching school entry" : "No more jobs in your profile" };
       } else if (job === OTHER_JOB) {
         outcome = { status: field.required ? "needs-user" : "skipped", reason: "This job isn't in your profile" };
+      } else if (
+        before && before.value === undefined && before.status === "needs-user" &&
+        (field.kind === "combobox" || /^The box didn't take/.test(before.reason ?? ""))
+      ) {
+        outcome = before; // already tried and the box refused: trying again won't help (and is slow)
       } else if (before?.value !== undefined && pass > 1) {
         outcome = { status: "needs-user", reason: "The site didn't keep the value", ruleId: before.ruleId };
       } else {
@@ -347,6 +365,15 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       results.push({ field, outcome, inJobBlock: job !== undefined });
     }
 
+    // Education that starts as just an "Add" button (Workday): open the first entry.
+    if (!changed && !openedEducation && !sawEducation && get(ctx.profile, "education.0")) {
+      openedEducation = true;
+      const add = addButton("education");
+      if (add) {
+        add.click();
+        changed = true;
+      }
+    }
     if (!changed && !addedEducation && sawDegree && blocks.index === 0) {
       addedEducation = true;
       const add = addButton("education");

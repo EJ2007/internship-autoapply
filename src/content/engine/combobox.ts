@@ -14,6 +14,9 @@ const SELECTED_VALUE =
   "[class*='singleValue'], [class*='single-value'], [class*='multiValue'], [class*='multi-value'], [data-automation-id='selectedItem']";
 /** Workday draws options without role="option". */
 const WORKDAY_OPTION = "[data-automation-id='promptOption'], [data-automation-id='promptLeafNode']";
+/** Answers already chosen in multi-select boxes: Workday marks these tags role="option" too. */
+const CHOSEN_TAGS = "[data-automation-id='selectedItem'], [data-automation-id='selectedItemList'], [class*='multiValue'], [class*='multi-value']";
+const isListOption = (o: HTMLElement) => shown(o) && !o.closest(CHOSEN_TAGS);
 const ENTER_AFTER_MS = 900;
 const NOT_AN_OPTION = /^(create|add|use) |^(no (options|results|matches)|loading|searching|type to search)/;
 
@@ -40,6 +43,17 @@ export function comboBoxOf(el: HTMLElement): HTMLElement {
   return el;
 }
 
+/** The answer shown as a chosen tag next to a search box ("" if none), ignoring typed text. */
+function chosenTag(el: HTMLElement): string {
+  let node = el.parentElement;
+  for (let depth = 0; node && depth < 5; depth++, node = node.parentElement) {
+    if (node.querySelectorAll(CONTROLS).length > 1) break;
+    const value = node.querySelector<HTMLElement>(SELECTED_VALUE);
+    if (value) return cleanText(value.innerText);
+  }
+  return "";
+}
+
 /** What the dropdown currently shows as its answer ("" if nothing is chosen). */
 export function comboValue(el: HTMLElement): string {
   if (el instanceof HTMLInputElement) {
@@ -63,14 +77,14 @@ function visibleOptions(el: HTMLElement, search: HTMLElement): HTMLElement[] {
     const ids = `${source.getAttribute("aria-controls") ?? ""} ${source.getAttribute("aria-owns") ?? ""}`.trim().split(/\s+/);
     for (const id of ids.filter(Boolean)) {
       const list = document.getElementById(id);
-      const options = Array.from(list?.querySelectorAll<HTMLElement>("[role='option']") ?? []).filter(shown);
+      const options = Array.from(list?.querySelectorAll<HTMLElement>("[role='option']") ?? []).filter(isListOption);
       if (options.length) return options;
     }
   }
-  const options = Array.from(document.querySelectorAll<HTMLElement>("[role='option']")).filter(shown);
+  // Never the chosen-answer tags of other boxes, which use the same markup.
+  const options = Array.from(document.querySelectorAll<HTMLElement>("[role='option']")).filter(isListOption);
   if (options.length) return options;
-  // Not the chosen-answer tags, which use the same markup.
-  return Array.from(document.querySelectorAll<HTMLElement>(WORKDAY_OPTION)).filter((o) => shown(o) && !o.closest(SELECTED_VALUE));
+  return Array.from(document.querySelectorAll<HTMLElement>(WORKDAY_OPTION)).filter((o) => isListOption(o) && !o.closest(SELECTED_VALUE));
 }
 
 function pressEnter(el: HTMLElement) {
@@ -116,7 +130,8 @@ async function open(el: HTMLElement): Promise<boolean> {
   const isOpen = () => el.getAttribute("aria-expanded") === "true" || visibleOptions(el, el).length > 0;
   el.focus({ preventScroll: true });
   await wait(30);
-  if (!isOpen()) {
+  // Only options on screen mean it's open: a stale aria-expanded="true" would skip the click.
+  if (!visibleOptions(el, el).length) {
     mouse(el, "pointerdown", "mousedown");
     await wait(60);
     // Some open on press, others on click: clicking an open one would close it again.
@@ -136,6 +151,13 @@ async function close(el: HTMLElement) {
   (document.activeElement as HTMLElement | null)?.blur?.();
   el.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
   await wait(60);
+  // Still open (no aria-expanded to go by): Escape, as a person would.
+  if (visibleOptions(el, el).length) {
+    const init = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+    el.dispatchEvent(new KeyboardEvent("keydown", init));
+    document.dispatchEvent(new KeyboardEvent("keydown", init));
+    await wait(60);
+  }
 }
 
 /** Type into the search box without leaving it (leaving would close the list). */
@@ -147,14 +169,23 @@ type Wanted = Extract<Answer, { value: string }>;
 export type ComboResult = { value: string; sure: boolean } | { failed: string };
 
 /** Results often come from a server: wait until the list has stopped changing, then choose. */
-async function searchResult(el: HTMLElement, search: HTMLElement, a: Wanted, sureOnly: boolean) {
+const listText = (el: HTMLElement, search: HTMLElement) => toChoices(visibleOptions(el, search)).map((c) => c.text).join("|");
+
+type SearchHit = ReturnType<typeof chooseOption> | { chosenBySite: string };
+
+async function searchResult(el: HTMLElement, search: HTMLElement, a: Wanted, sureOnly: boolean, before: string, chosenBefore: string): Promise<SearchHit> {
   let last = "";
   let stable = 0;
   let pressed = false;
   for (let t = 0; t < SEARCH_MS; t += POLL_MS) {
     await wait(POLL_MS);
-    // Some lists (Workday) only search when Enter is pressed.
-    if (!pressed && t >= ENTER_AFTER_MS && !visibleOptions(el, search).length) {
+    // Workday picks the only result by itself when Enter is pressed: that's the answer.
+    const chosen = chosenTag(el);
+    if (chosen && chosen !== chosenBefore) return { chosenBySite: chosen };
+    // Some lists (Workday) only search when Enter is pressed. A list left open by the
+    // previous search doesn't count as results for this one.
+    const current = listText(el, search);
+    if (!pressed && t >= ENTER_AFTER_MS && (!current || current === before)) {
       pressed = true;
       pressEnter(search);
       stable = 0;
@@ -188,11 +219,23 @@ export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboRes
     const terms = [...exact.map((term) => ({ term, sureOnly: true })), ...(a.fallbacks ?? []).map((term) => ({ term, sureOnly: false }))];
     hit = null;
     for (const { term, sureOnly } of terms) {
+      const before = listText(el, search);
+      const chosenBefore = chosenTag(el);
       type(search, term);
       typed = true;
-      hit = await searchResult(el, search, a, sureOnly);
+      const found = await searchResult(el, search, a, sureOnly, before, chosenBefore);
+      if (found && "chosenBySite" in found) {
+        // Sure only if what the site chose is really the answer (or the fallback: yellow).
+        const check = chooseOption([{ text: found.chosenBySite, value: found.chosenBySite, selected: true, pick: () => {} }], a);
+        await close(el);
+        return { value: found.chosenBySite, sure: !!check?.sure };
+      }
+      hit = found;
       if (hit) break;
     }
+    // Last resort: some lists ignore the search (or find nothing) and show every option
+    // alphabetically, drawing only the rows in view. Scroll through it.
+    if (!hit && visibleOptions(el, search).length) hit = await scrollThrough(el, search, a);
   }
 
   if (!hit) {
@@ -202,6 +245,11 @@ export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboRes
   }
 
   const { text } = hit.choice;
+  const already = normalize(chosenTag(el));
+  if (already && already === normalize(text)) {
+    await close(el);
+    return { value: text, sure: hit.sure };
+  }
   hit.choice.pick();
   for (let t = 0; t < 1000; t += POLL_MS) {
     await wait(POLL_MS);
@@ -221,4 +269,34 @@ export async function comboOffers(el: HTMLElement, a: Wanted): Promise<boolean> 
   const hit = chooseOption(toChoices(visibleOptions(el, el)), a);
   await close(el);
   return !!hit;
+}
+
+/** The scrolling box the options sit in, if the list is longer than it shows. */
+function scrollerOf(option: HTMLElement): HTMLElement | null {
+  for (let node = option.parentElement; node && node !== document.body; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
+}
+
+/** Read a long list from top to bottom, then choose with every option in view of the matcher. */
+async function scrollThrough(el: HTMLElement, search: HTMLElement, a: Wanted): Promise<ReturnType<typeof chooseOption>> {
+  const first = visibleOptions(el, search)[0];
+  const box = first && scrollerOf(first);
+  if (!box) return null;
+  const where = new Map<string, number>(); // option text -> scroll position where it shows
+  const step = Math.max(60, box.clientHeight * 0.8);
+  for (let top = 0, n = 0; n < 200; top += step, n++) {
+    box.scrollTop = top;
+    await wait(80);
+    for (const c of toChoices(visibleOptions(el, search))) if (!where.has(c.text)) where.set(c.text, box.scrollTop);
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 2) break;
+  }
+  const all: Choice[] = [...where.keys()].map((text) => ({ text, value: text, selected: false, pick: () => {} }));
+  const hit = chooseOption(all, a);
+  if (!hit) return null;
+  box.scrollTop = where.get(hit.choice.text)!;
+  await wait(150);
+  const real = toChoices(visibleOptions(el, search)).find((c) => c.text === hit.choice.text);
+  return real ? { choice: real, sure: hit.sure } : null;
 }

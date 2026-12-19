@@ -72,7 +72,8 @@ export function kept(el: HTMLInputElement | HTMLTextAreaElement, wanted: string)
   if (!shown) return false;
   if (loose(shown) === loose(wanted)) return true;
   // A year must come back as the same 4 digits ("09" typed into a year box turns into 2009).
-  if (/^\d{4}$/.test(wanted) || /^\d{4}$/.test(shown)) return shown === wanted;
+  const year = /^(19|20)\d{2}$/;
+  if (year.test(wanted) || year.test(shown)) return shown === wanted;
   if (/^-?\d+(\.\d+)?$/.test(shown) && /^-?\d+(\.\d+)?$/.test(wanted)) return Number(shown) === Number(wanted);
   const d = digits(wanted);
   if (d && d.length === wanted.replace(/[^a-z0-9]/gi, "").length) {
