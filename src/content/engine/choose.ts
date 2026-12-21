@@ -94,9 +94,10 @@ export function chooseOption(choices: Choice[], a: Extract<Answer, { value: stri
     if (hits.length > 1) return null;
   }
   // Yes/No and personal questions must match at the start; never by a loose mention.
+  // A one-word alias ("Science") is too vague to find inside an option ("Actuarial Science").
   if (!a.strict) {
-    for (const w of wanted) {
-      if (w.length < 4) continue;
+    for (const [i, w] of wanted.entries()) {
+      if (w.length < 4 || (i > 0 && !w.includes(" "))) continue;
       const hit = only(list.filter((o) => hasPhrase(o.t, w)));
       if (hit) return { choice: hit.c, sure: true };
     }

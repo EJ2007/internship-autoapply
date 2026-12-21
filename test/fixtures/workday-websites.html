@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Workday-style websites</title></head>
+<body>
+<!-- Copied from Capital One's "My Experience" page: Websites starts as only an "Add" button;
+     each entry is "Websites N" with one required URL box. ?nolinkedin: no Social Network section. -->
+<form id="app">
+  <div role="group" aria-labelledby="Websites-section">
+    <h4 id="Websites-section">Websites</h4>
+    <div>Add any relevant websites.</div>
+    <div id="entries"></div>
+    <div><div><div><button id="add" type="button" data-automation-id="add-button">Add</button></div></div></div>
+  </div>
+  <div role="group" aria-labelledby="Social-Network-URLs-section" id="social">
+    <h4 id="Social-Network-URLs-section">Social Network URLs</h4>
+    <div data-automation-id="formField-linkedInAccount">
+      <label for="socialNetworkAccounts--linkedInAccount">Linkedin URL:</label>
+      <div><input type="text" id="socialNetworkAccounts--linkedInAccount" /></div>
+    </div>
+    <div data-automation-id="formField-twitterAccount">
+      <label for="socialNetworkAccounts--twitterAccount">Twitter:</label>
+      <div><input type="text" id="socialNetworkAccounts--twitterAccount" /></div>
+    </div>
+  </div>
+  <button type="submit">Save and Continue</button>
+</form>
+<script>
+  const $ = (id) => document.getElementById(id);
+  window.adds = 0;
+  if (new URLSearchParams(location.search).has("nolinkedin")) $("social").remove();
+  $("app").addEventListener("submit", (e) => e.preventDefault());
+  let n = 0;
+  $("add").addEventListener("click", () => {
+    window.adds++;
+    n++;
+    const entry = document.createElement("div");
+    entry.setAttribute("role", "group");
+    entry.setAttribute("aria-labelledby", `Websites-${n}-panel`);
+    entry.innerHTML = `<div><h5 id="Websites-${n}-panel">Websites ${n}</h5><button type="button" class="del">Delete</button></div>
+      <div><div data-automation-id="formField-url"><label for="webAddress-${n}--url"><span>URL<abbr aria-hidden="true">*</abbr></span></label>
+      <div><div><input type="text" id="webAddress-${n}--url" name="url" aria-required="true" value=""></div><div></div></div></div></div>`;
+    entry.querySelector(".del").addEventListener("click", () => entry.remove());
+    $("entries").appendChild(entry);
+    $("add").textContent = "Add Another";
+  });
+</script>
+</body>
+</html>

@@ -121,6 +121,8 @@ const NAMES = {
   spokenLanguages: "Languages spoken (free-text box)", langFluent: "I am fluent in this language (your Fluent setting)",
   langOverall: "Overall level", langReading: "Reading level", langSpeaking: "Speaking level", langWriting: "Writing level",
   langLevel: "Level / proficiency (uses overall)", langName: "Language", coopAdvisor: "Co-op advisor name / email",
+  socialOther: "Twitter / X, Facebook, Instagram… (left blank unless in your links)",
+  website: "Link (portfolio, GitHub, other links, then LinkedIn if the page has no LinkedIn box)",
   otherPerson: "Someone else's details (always left for you)",
 };
 const GROUPS = [
@@ -128,6 +130,7 @@ const GROUPS = [
   ["Education section", (r) => r.section === "education"],
   ["Work experience section", (r) => r.section === "experience"],
   ["Languages section (one entry per spoken language)", (r) => r.section === "languages"],
+  ["Websites section (one entry per link)", (r) => r.section === "websites"],
   ["Everywhere else", () => true],
 ];
 

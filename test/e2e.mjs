@@ -462,6 +462,26 @@ try {
   });
 
   // ---------- Workday-style education ----------
+  // ---------- Workday websites ----------
+  const urls = () => page.$$eval("[id^=webAddress]", (es) => es.map((e) => e.value));
+  await page.goto(`${base}/workday-websites.html`);
+  const rWeb = await fill();
+  await check("Workday websites: opened with Add, one entry per link, LinkedIn kept in its own box", async () => {
+    assert.deepEqual(await urls(), [profile.links.portfolio.value, profile.links.github]);
+    assert.equal(await page.$eval("#socialNetworkAccounts--linkedInAccount", (e) => e.value), profile.links.linkedin);
+    assert.equal(rWeb.items.find((i) => i.label === "Twitter:")?.status, "skipped", "optional Twitter box not red");
+  });
+  await check("Workday websites: filling again adds nothing", async () => {
+    await fill();
+    assert.equal(await page.evaluate(() => window.adds), 2);
+    assert.equal((await urls()).length, 2);
+  });
+  await page.goto(`${base}/workday-websites.html?nolinkedin`);
+  await fill();
+  await check("Workday websites: no LinkedIn box elsewhere: LinkedIn goes under Websites too", async () => {
+    assert.deepEqual(await urls(), [profile.links.portfolio.value, profile.links.github, profile.links.linkedin]);
+  });
+
   // ---------- Workday languages ----------
   const langs = async () => page.evaluate(() => [...document.querySelectorAll("h5")].map((h) =>
     [...h.parentElement.querySelectorAll("button[aria-haspopup], input[type=checkbox]")].map((b) => (b.type === "checkbox" ? (b.checked ? "fluent" : "-") : b.textContent)).join(" | ")));
@@ -556,6 +576,18 @@ try {
     assert.deepEqual([await text("#from-d"), await text("#to-d")], ["2025", "2029"]);
     assert.equal(await text("#degree"), "Bachelors");
   });
+  await check("workday: ...and the second school is added in the same fill", async () => {
+    assert.equal(await text("#school2-pill"), "Dawson College");
+    assert.equal(await text("#degree2"), "College Diploma");
+  });
+
+  await page.goto(`${base}/workday-education.html?add&slowdeg`);
+  await fill();
+  await check("workday: degree list that draws its rows late: the second school is still added in one fill", async () => {
+    assert.equal(await text("#school-pill"), "Concordia University");
+    assert.equal(await text("#school2-pill"), "Dawson College");
+    assert.deepEqual([await text("#degree"), await text("#degree2")], ["Bachelors", "College Diploma"]);
+  });
 
   for (const mode of ["nomatch", "ignore"]) {
     await page.goto(`${base}/workday-education.html?fos=${mode}`);
@@ -594,6 +626,16 @@ try {
     assert.ok(!fos2.some((x) => /computer|electrical/.test(x)), "never searched the first entry's answers");
     const item = rNo.items.filter((i) => i.label === "Field of Study")[1];
     assert.equal(item.status, "needs-user");
+  });
+
+  await page.goto(`${base}/workday-education.html?nopas&onesci`);
+  const rSci = await fill();
+  await check("workday: a one-word alias ('Science') never picks 'Actuarial Science'", async () => {
+    assert.equal(await text("#fos2-pill"), "");
+    assert.equal(await val("fos2"), "", "no search text left behind");
+    assert.deepEqual(await page.evaluate(() => window.removed), ["Actuarial Science"], "the site's own pick was taken back");
+    const item = rSci.items.filter((i) => i.label === "Field of Study")[1];
+    assert.equal(item.status, "needs-user", item.reason);
   });
 
   // ---------- searchable dropdowns ----------

@@ -45,13 +45,37 @@ export function comboBoxOf(el: HTMLElement): HTMLElement {
 
 /** The answer shown as a chosen tag next to a search box ("" if none), ignoring typed text. */
 function chosenTag(el: HTMLElement): string {
+  const tag = tagOf(el);
+  return tag ? cleanText((tag.querySelector<HTMLElement>("[data-automation-id='promptOption']") ?? tag).innerText) : "";
+}
+
+function tagOf(el: HTMLElement): HTMLElement | null {
   let node = el.parentElement;
   for (let depth = 0; node && depth < 5; depth++, node = node.parentElement) {
     if (node.querySelectorAll(CONTROLS).length > 1) break;
     const value = node.querySelector<HTMLElement>(SELECTED_VALUE);
-    if (value) return cleanText(value.innerText);
+    if (value) return value;
   }
-  return "";
+  return null;
+}
+
+/** Undo an answer the site chose by itself: its delete button, else Backspace in the empty box. */
+async function removeTag(el: HTMLElement, search: HTMLElement): Promise<boolean> {
+  const tag = tagOf(el);
+  if (!tag) return true;
+  const charm = tag.querySelector<HTMLElement>("[data-automation-id='DELETE_charm']");
+  if (charm) mouse(charm, "pointerdown", "mousedown", "pointerup", "mouseup", "click");
+  else {
+    search.focus({ preventScroll: true });
+    const init = { key: "Backspace", code: "Backspace", keyCode: 8, which: 8, bubbles: true, cancelable: true };
+    search.dispatchEvent(new KeyboardEvent("keydown", init));
+    search.dispatchEvent(new KeyboardEvent("keyup", init));
+  }
+  for (let t = 0; t < 1000; t += POLL_MS) {
+    await wait(POLL_MS);
+    if (!tagOf(el)) return true;
+  }
+  return false;
 }
 
 /** Every answer shown as a chosen tag next to a multi-select search box. */
@@ -275,6 +299,11 @@ export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboRes
 
   let hit = chooseOption(toChoices(visibleOptions(el, search ?? el)), a);
   let typed = false;
+  // A list without a search box may still be drawing its rows: look again once it settles.
+  if (!hit?.sure && !search && visibleOptions(el, el).length) {
+    await settle(el, el);
+    hit = chooseOption(toChoices(visibleOptions(el, el)), a) ?? hit;
+  }
 
   if (!hit?.sure && search) {
     // Try every spelling of the real answer before settling for a second-best one.
@@ -290,6 +319,8 @@ export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboRes
       if (found && "chosenBySite" in found) {
         // Sure only if what the site chose is really the answer (or the fallback: yellow).
         const check = chooseOption([{ text: found.chosenBySite, value: found.chosenBySite, selected: true, pick: () => {} }], a);
+        // Searching a spelling of the real answer found one wrong option: take it back, keep looking.
+        if (sureOnly && !check?.sure && (await removeTag(el, search))) continue;
         await close(el);
         return { value: found.chosenBySite, sure: !!check?.sure };
       }
@@ -326,12 +357,28 @@ export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboRes
   return comboValue(el) ? { value: text, sure: false } : { failed: `Couldn't select "${text}"` };
 }
 
-/** Does the list offer this answer? Only opens and reads it; never types or picks. */
-export async function comboOffers(el: HTMLElement, a: Wanted): Promise<boolean> {
-  await open(el);
-  const hit = chooseOption(toChoices(visibleOptions(el, el)), a);
+/** Options can arrive a moment after the list opens: wait until they stop changing. */
+async function settle(el: HTMLElement, search: HTMLElement) {
+  let last = "";
+  for (let t = 0, stable = 0; t < OPEN_MS && stable < 3; t += POLL_MS) {
+    await wait(POLL_MS);
+    const now = listText(el, search);
+    stable = now && now === last ? stable + 1 : 0;
+    last = now;
+  }
+}
+
+/**
+ * Does the list offer this answer? Only opens and reads it; never types or picks.
+ * null: the list couldn't be read (it didn't open, or showed no options yet).
+ */
+export async function comboOffers(el: HTMLElement, a: Wanted): Promise<boolean | null> {
+  if (await open(el)) await settle(el, el);
+  const choices = toChoices(visibleOptions(el, el));
+  // A long list may draw only the rows in view (opened at the current answer): read it all.
+  const hit = chooseOption(choices, a) ?? (choices.length ? await scrollThrough(el, el, a) : null);
   await close(el);
-  return !!hit;
+  return hit ? true : choices.length ? false : null;
 }
 
 /** The scrolling box the options sit in, if the list is longer than it shows. */

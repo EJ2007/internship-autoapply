@@ -64,6 +64,14 @@
   window.submits = 0; window.searches = [];
   $("app").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
   // Enter-to-search box with a server-like delay; the choice shows as a tag and the box empties.
+  // Like Workday: a chosen item has a delete button; Backspace in the empty box removes it too.
+  function pillHtml(o) {
+    return `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${o}, press delete to clear"><span data-automation-id="promptOption">${o}</span><span data-automation-id="DELETE_charm" role="button" aria-label="Delete"></span></span></li></ul>`;
+  }
+  document.addEventListener("click", (e) => {
+    const charm = e.target.closest?.("[data-automation-id=DELETE_charm]");
+    if (charm) { window.removed = (window.removed ?? []).concat(charm.previousElementSibling.textContent); charm.closest("[id$=-pill]").innerHTML = ""; }
+  });
   function prompt(id, all) {
     const input = $(id), box = input.parentElement;
     let list = null;
@@ -79,7 +87,7 @@
         const found = all.filter((o) => words.every((w) => o.toLowerCase().includes(w)));
         // Like Workday: a search with exactly one result chooses it right away.
         if (found.length === 1) {
-          $(`${id}-pill`).innerHTML = `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${found[0]}, press delete to clear"><span data-automation-id="promptOption">${found[0]}</span></span></li></ul>`;
+          $(`${id}-pill`).innerHTML = pillHtml(found[0]);
           input.value = "";
           return;
         }
@@ -92,7 +100,7 @@
           d.setAttribute("data-automation-label", o);
           d.textContent = o;
           d.addEventListener("click", () => {
-            $(`${id}-pill`).innerHTML = `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${o}, press delete to clear"><span data-automation-id="promptOption">${o}</span></span></li></ul>`;
+            $(`${id}-pill`).innerHTML = pillHtml(o);
             input.value = "";
             hide();
           });
@@ -105,7 +113,9 @@
   const SCHOOLS = ["Concordia University", "Concordia University of Edmonton", "McGill University", "Dawson College", "Other"];
   // ?nopas: like Capital One, nothing close to "Pure and Applied Science" is offered.
   const FIELDS = ["Computer Engineering", "Computer Science", "Software Engineering", "Electrical Engineering", "Pure and Applied Science", "Actuarial Science", "Political Science"]
-    .filter((f) => !(new URLSearchParams(location.search).has("nopas") && f === "Pure and Applied Science"));
+    .filter((f) => !(new URLSearchParams(location.search).has("nopas") && f === "Pure and Applied Science"))
+    // ?onesci: "Actuarial Science" is the only science on offer, so a search for "science" finds just it.
+    .filter((f) => !(new URLSearchParams(location.search).has("onesci") && /science/i.test(f) && f !== "Actuarial Science"));
   prompt("school", SCHOOLS);
   // ?fos=nomatch|ignore: like Capital One's Field of Study, a long alphabetical list with no
   // exact answer. nomatch: a search with no hits says so and shows everything; ignore: the
@@ -118,7 +128,7 @@
     const all = subjects.flatMap((x) => [x, `${x} Studies`]).sort();
     const input = $(id), box = input.parentElement, ROW = 24;
     let list = null;
-    const pick = (o) => { $(`${id}-pill`).innerHTML = `<ul role="listbox" data-automation-id="selectedItemList" aria-label="items selected" style="display:inline;margin:0;padding:0"><li role="presentation" data-automation-id="menuItem" style="display:inline"><span class="pill" role="option" data-automation-id="selectedItem" aria-label="${o}, press delete to clear"><span data-automation-id="promptOption">${o}</span></span></li></ul>`; input.value = ""; list?.remove(); list = null; };
+    const pick = (o) => { $(`${id}-pill`).innerHTML = pillHtml(o); input.value = ""; list?.remove(); list = null; };
     input.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
       e.preventDefault();
@@ -181,13 +191,22 @@
       list = document.createElement("ul");
       list.setAttribute("role", "listbox");
       list.className = "list";
-      for (const o of ["Select One", "Non-Degree/Certification Program", "Associate's Degree/Cegep", "Post Graduate", "High School/GED/Equivalent", "College Diploma", "Bachelors", "Masters", "Doctoral"]) {
-        const li = document.createElement("li");
-        li.setAttribute("role", "option");
-        li.textContent = o;
-        li.addEventListener("click", () => { btn.textContent = o; btn.value = o === "Select One" ? "" : o; shut(); });
-        list.appendChild(li);
-      }
+      const all = ["Select One", "Non-Degree/Certification Program", "Associate's Degree/Cegep", "Post Graduate", "High School/GED/Equivalent", "College Diploma", "Bachelors", "Masters", "Doctoral"];
+      const draw = (options) => {
+        for (const o of options) {
+          const li = document.createElement("li");
+          li.setAttribute("role", "option");
+          li.textContent = o;
+          li.addEventListener("click", () => { btn.textContent = o; btn.value = o === "Select One" ? "" : o; shut(); });
+          list.appendChild(li);
+        }
+      };
+      // ?slowdeg: the list shows its first rows at once and the rest a moment later.
+      if (new URLSearchParams(location.search).has("slowdeg")) {
+        draw(all.slice(0, 2));
+        const mine = list;
+        setTimeout(() => { if (list === mine) draw(all.slice(2)); }, 400);
+      } else draw(all);
       btn.parentElement.appendChild(list);
     });
   }

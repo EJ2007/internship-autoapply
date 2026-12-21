@@ -4,7 +4,7 @@ import type { Field } from "./scan";
 import { RULES, type Answer, type Rule, type RuleContext } from "./rules";
 import { normalize } from "./text";
 
-export type Section = "education" | "experience" | "languages" | null;
+export type Section = "education" | "experience" | "languages" | "websites" | null;
 
 const HEADING = "h1, h2, h3, h4, h5, h6, legend, [role='heading']";
 
@@ -13,6 +13,8 @@ export const EXPERIENCE_HEADING = /^(job|position|employer) \d+$|\b(experience|e
 export const EDUCATION_HEADING = /\b(education|academic|school|etudes|formation)\b/;
 /** "Languages", "Language 2", "Langues": spoken languages, never "Programming languages". */
 export const LANGUAGES_HEADING = /^((spoken )?languages?( skills| spoken)?|langues?( parlees)?|competences linguistiques)( \d+)?$/;
+/** "Websites", "Websites 2", "Links": one link per entry. Not "Social Network URLs". */
+export const WEBSITES_HEADING = /^((personal |other )?(web ?sites?|links|urls?)|sites? web|liens)( \d+)?$/;
 /** Labels of a date's parts, not headings of a section ("From", "To (Actual or Expected)"). */
 export const MINOR_HEADING = /^(from|to)( (date|month|year|actual|or|expected|anticipated|present|current))*$|^(dates?|start( date)?|end( date)?|(entry )?\d+)$/;
 export const QUESTION_HEADING = /\?\s*\*?\s*$|^(do|did|have|has|are|is|how|what|which|why|can|will)\b|\byears of\b/i;
@@ -46,6 +48,7 @@ export function sectionOf(el: HTMLElement): Section {
   if (EXPERIENCE_HEADING.test(t)) return "experience";
   if (EDUCATION_HEADING.test(t)) return "education";
   if (LANGUAGES_HEADING.test(t)) return "languages";
+  if (WEBSITES_HEADING.test(t)) return "websites";
   return null; // the nearest heading is about something else
 }
 
@@ -69,7 +72,9 @@ export function matchField(field: Field, ctx: RuleContext): MatchResult {
       ? r.section === "experience" || ALSO_IN_EXPERIENCE.has(r.id)
       : section === "education" || section === "languages"
         ? r.section === section || (section === "languages" && r.id === "spokenLanguages")
-        : !r.sectionOnly,
+        : section === "websites"
+          ? r.section === "websites" || !r.sectionOnly // a "LinkedIn" box under "Links" is still LinkedIn
+          : !r.sectionOnly,
   );
 
   // 0. someone else's details: an advisor, reference, emergency contact…

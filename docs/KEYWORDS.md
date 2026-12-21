@@ -58,6 +58,12 @@ How to read it:
 | Level / proficiency (uses overall) | `proficien`, `fluency`, `level`, `competenc`, `abilit`, `skill`, `niveau`, `maitrise`, `assessment` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
 | Language | `languages?`, `langues?` | `programming`, `coding`, `code`, `software`, `computer`, `technical`, `framework`, `scripting`, `langages? de programmation` |
 
+## Websites section (one entry per link)
+
+| Fills | Triggers | Blocked by |
+|---|---|---|
+| Link (portfolio, GitHub, other links, then LinkedIn if the page has no LinkedIn box) | `url`, `website`, `web site`, `web address`, `link`, `adresse (web / url)`, `lien` | – |
+
 ## Everywhere else
 
 | Fills | Triggers | Blocked by |
@@ -89,6 +95,7 @@ How to read it:
 | Country | `country`, `pays`<br>or autocomplete=`country`, `country-name` | `citizenship`, `authori[s/z]ed`, `code` |
 | LinkedIn | `linkedin`, `linked in` | – |
 | GitHub | `github`, `git hub` | – |
+| Twitter / X, Facebook, Instagram… (left blank unless in your links) | `(twitter / x( twitter)? / facebook / instagram / tiktok / threads / mastodon / bluesky)( (url / profile / handle / account / username))?` | – |
 | Portfolio / website | `portfolio`, `personal (web)?site`, `personal (web )?site`, `website`, `web site`, `blog`, `other (url / link)`, `site web`<br>or autocomplete=`url` | – |
 | Available start date | `(earliest / available / availability) … start`, `start date`, `when can you start`, `date available`, `disponibilite` | – |
 | Available end date | `latest end`, `end date`, `available until`, `finish date` | – |

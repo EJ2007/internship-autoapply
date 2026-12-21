@@ -7,7 +7,7 @@ import type { Highlighter } from "./highlight";
 import { headingOf, matchField, sectionOf, type Match } from "./match";
 import { get, variants } from "./profile";
 import { datePart, displayLabel, elementDatePart, segmentPart } from "./question";
-import type { RuleContext } from "./rules";
+import { websites, type RuleContext } from "./rules";
 import { isVisible, scanFields, type Field } from "./scan";
 import { normalize } from "./text";
 
@@ -116,12 +116,21 @@ class EducationBlocks extends EntryBlocks {
 
   /** Optional entries (a Quebec DEC) need a matching option in the site's degree dropdown. */
   async usable(index: number): Promise<boolean> {
+    return (await this.offered(index)) === true;
+  }
+
+  /** null: the degree list couldn't be read yet (not remembered, so the next pass looks again). */
+  async offered(index: number): Promise<boolean | null> {
     let ok = this.usableCache.get(index);
-    if (ok === undefined) this.usableCache.set(index, (ok = await this.check(index)));
+    if (ok === undefined) {
+      const found = await this.check(index);
+      if (found === null) return null;
+      this.usableCache.set(index, (ok = found));
+    }
     return ok;
   }
 
-  private async check(index: number): Promise<boolean> {
+  private async check(index: number): Promise<boolean | null> {
     const entry = get(this.ctx.profile, `education.${index}`);
     if (!entry || typeof entry !== "object") return false;
     if (get(this.ctx.profile, `education.${index}.optional`) !== true) return true;
@@ -272,6 +281,7 @@ export const ADD_BUTTON = {
   education: /^add( an| another)? (education|school|degree)( entry)?$/,
   experience: /^add( an?| another| more| new)? ((work|professional|employment) )?(experience|job|employment|position|employer|history)( history| entry)?$/,
   languages: /^add( an?| another| more| new)? (spoken )?languages?( skills?| entry)?$/,
+  websites: /^add( an?| another| more| new)? (web ?sites?|links?|urls?)( entry)?$/,
 };
 
 /** The "Add another education / job" button, if the form has one. */
@@ -306,7 +316,11 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
   let openedLanguages = false;
   /** How many language blocks there were when we last pressed "Add". */
   let langBlocksAtAdd = -1;
+  let openedWebsites = false;
+  /** How many website blocks there were when we last pressed "Add". */
+  let webBlocksAtAdd = -1;
   let addedEducation = false;
+  let educationTries = 0;
   let openedEducation = false;
   const usableCache = new Map<number, boolean>();
   let quiet = 0;
@@ -319,6 +333,11 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
     const blocks = new EducationBlocks(ctx, fields, usableCache);
     const langBlocks = new EntryBlocks(["langName"]);
     let sawLanguages = false;
+    const webBlocks = new EntryBlocks(["website"]);
+    let sawWebsites = false;
+    // A page with its own LinkedIn box gets LinkedIn there, not again under Websites.
+    const linkedInElsewhere = fields.some((f) => sectionOf(f.el) !== "websites" && ruleOf(f, ctx) === "linkedin");
+    const links = websites({ ...ctx, linkedInElsewhere });
     const jobs = planJobs(fields, ctx, currentValue);
     let changed = false;
     let sawDegree = false;
@@ -353,6 +372,13 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
         extraBlock = langBlocks.index >= languageCount;
         m = matchField(field, { ...ctx, langIndex: langBlocks.index });
       }
+      const inWebsites = sectionOf(field.el) === "websites";
+      if (inWebsites) sawWebsites = true;
+      if (inWebsites && !("unmatched" in m) && m.rule.section === "websites") {
+        webBlocks.enter(m.rule.id, field.el);
+        extraBlock = webBlocks.index >= links.length;
+        m = matchField(field, { ...ctx, webIndex: webBlocks.index, linkedInElsewhere });
+      }
       const job = jobs.jobOf.get(field);
       if (job !== undefined && job !== OTHER_JOB) {
         extraBlock = !get(ctx.profile, `experience.${job}`);
@@ -382,7 +408,7 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       } else if (hasValue) {
         outcome = before?.value !== undefined ? before : reviewExisting(field, match);
       } else if (extraBlock) {
-        const reason = inLanguages ? "No more languages in your profile" : job === undefined ? "No matching school entry" : "No more jobs in your profile";
+        const reason = inLanguages ? "No more languages in your profile" : inWebsites ? "No more links in your profile" : job === undefined ? "No matching school entry" : "No more jobs in your profile";
         outcome = { status: field.required ? "needs-user" : "skipped", reason };
       } else if (job === OTHER_JOB) {
         outcome = { status: field.required ? "needs-user" : "skipped", reason: "This job isn't in your profile" };
@@ -403,7 +429,8 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       }
       done.set(doneKey, outcome);
       // Per-entry answers (a job, a language) aren't offered for saving.
-      results.push({ field, outcome, inJobBlock: job !== undefined || (inLanguages && !("unmatched" in m) && m.rule.section === "languages") });
+      const perEntry = !("unmatched" in m) && (m.rule.section === "languages" || m.rule.section === "websites");
+      results.push({ field, outcome, inJobBlock: job !== undefined || ((inLanguages || inWebsites) && perEntry) });
     }
 
     // Education that starts as just an "Add" button (Workday): open the first entry.
@@ -412,14 +439,22 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       const add = addButton("education");
       if (add) {
         add.click();
+        maxPasses += 3; // the new entry still has to be filled (and maybe a second one added)
         changed = true;
       }
     }
-    if (!changed && !addedEducation && sawDegree && blocks.index === 0) {
-      addedEducation = true;
+    // The second school, once the first entry is there (after filling it, nothing left to do).
+    if (!changed && !addedEducation && sawDegree && blocks.index === 0 && get(ctx.profile, "education.1")) {
       const add = addButton("education");
-      if (add && (await blocks.usable(1))) {
+      const offered = add ? await blocks.offered(1) : false;
+      // Couldn't read the degree list yet (still loading): look again next pass, a few times.
+      if (offered === null && educationTries++ < 3) {
+        maxPasses++;
+        changed = true; // keep going: this isn't the end of the fill
+      } else addedEducation = true;
+      if (add && offered) {
         add.click();
+        maxPasses += 3;
         changed = true;
       }
     }
@@ -447,6 +482,25 @@ export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillR
       const add = addButton("languages");
       if (add) {
         langBlocksAtAdd = langBlocks.count;
+        maxPasses += 3;
+        add.click();
+        changed = true;
+      }
+    }
+    // Websites: open the first entry if there's only an "Add" button, then one more per link.
+    if (!changed && links.length && !openedWebsites && !sawWebsites) {
+      openedWebsites = true;
+      const add = addButton("websites");
+      if (add) {
+        add.click();
+        maxPasses += 2;
+        changed = true;
+      }
+    }
+    if (!changed && sawWebsites && webBlocks.count && webBlocks.count < links.length && webBlocks.count > webBlocksAtAdd) {
+      const add = addButton("websites");
+      if (add) {
+        webBlocksAtAdd = webBlocks.count;
         maxPasses += 3;
         add.click();
         changed = true;

@@ -12,6 +12,10 @@ export interface RuleContext {
   jobIndex?: number;
   /** Which spoken language the current Languages block is for. */
   langIndex?: number;
+  /** Which link the current Websites block is for. */
+  webIndex?: number;
+  /** The page has its own LinkedIn box, so LinkedIn isn't repeated under Websites. */
+  linkedInElsewhere?: boolean;
   /** Extra feature: answers the user saved on earlier forms. Leave out to turn it off. */
   learned?: LearnedAnswer[];
 }
@@ -45,7 +49,7 @@ export type Answer =
 export interface Rule {
   id: string;
   /** Education and work experience sections use only the rules marked for them. */
-  section?: "education" | "experience" | "languages";
+  section?: "education" | "experience" | "languages" | "websites";
   /** Only applies inside its section (e.g. a bare "Start date" under Education). */
   sectionOnly?: boolean;
   /** Patterns tested against normalized question text. */
@@ -251,6 +255,20 @@ export const RULES: Rule[] = [
   // ---- links ----
   { id: "linkedin", match: /linked ?in/, answer: (c) => fromProfile(c, "links.linkedin", "LinkedIn URL") },
   { id: "github", match: /git ?hub/, answer: (c) => fromProfile(c, "links.github", "GitHub URL") },
+  // Other social accounts: filled from links.<name> if there, otherwise left blank (red only if required).
+  { id: "socialOther", match: /^(twitter|x( twitter)?|facebook|instagram|tiktok|threads|mastodon|bluesky)( (url|profile|handle|account|username))?$/,
+    answer: (c, q) => {
+      const first = q.split(" ")[0];
+      const name = first === "x" ? "twitter" : first;
+      const url = str(c.profile, `links.${name}`);
+      return url ? { value: url } : { blank: true, reason: "Not in your profile" };
+    } },
+  // One link per block of a "Websites" section (Workday "Websites 1": URL).
+  { id: "website", section: "websites", sectionOnly: true, match: /\burl\b|web ?site|web address|\blink\b|adresse (web|url)|lien/,
+    answer: (c) => {
+      const url = websites(c)[c.webIndex ?? 0];
+      return url ? { value: url } : { needsUser: true, reason: "No more links in your profile" };
+    } },
   { id: "portfolio", match: /portfolio|personal (web ?)?site|\bwebsite\b|web site|\bblog\b|other (url|link)|site web/,
     autocomplete: ["url"], answer: (c) => fromProfile(c, "links.portfolio", "portfolio URL") },
 
@@ -415,6 +433,27 @@ export const RULES: Rule[] = [
 
 /** Wording for a free-text "languages spoken" box, e.g. "French (Advanced)". */
 const LEVEL_TEXT: Record<LanguageLevel, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced", native: "Fluent" };
+
+/**
+ * Links for a Websites section, each once: portfolio, GitHub, any other link, then LinkedIn
+ * (left out when the page asks for LinkedIn in its own box).
+ */
+export function websites(c: Pick<RuleContext, "profile" | "linkedInElsewhere">): string[] {
+  const links = get(c.profile, "links");
+  const keys = links && typeof links === "object" ? Object.keys(links).filter((k) => !k.startsWith("_")) : [];
+  const order = ["portfolio", "github", ...keys.filter((k) => !["portfolio", "github", "linkedin"].includes(k)), "linkedin"];
+  const out: string[] = [];
+  for (const k of order) {
+    if (k === "linkedin" && c.linkedInElsewhere) continue;
+    const url = str(c.profile, `links.${k}`)?.trim();
+    if (url && /^(https?:\/\/|www\.)/i.test(url) && !out.some((u) => sameUrl(u, url))) out.push(url);
+  }
+  return out;
+}
+const sameUrl = (a: string, b: string) => {
+  const bare = (u: string) => u.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+  return bare(a) === bare(b);
+};
 
 const lang = (c: RuleContext) => `spokenLanguages.${c.langIndex ?? 0}`;
 
