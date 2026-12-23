@@ -578,7 +578,7 @@ try {
   });
   await check("workday: ...and the second school is added in the same fill", async () => {
     assert.equal(await text("#school2-pill"), "Dawson College");
-    assert.equal(await text("#degree2"), "College Diploma");
+    assert.equal(await text("#degree2"), "Associate's Degree/Cegep");
   });
 
   await page.goto(`${base}/workday-education.html?add&slowdeg`);
@@ -586,8 +586,22 @@ try {
   await check("workday: degree list that draws its rows late: the second school is still added in one fill", async () => {
     assert.equal(await text("#school-pill"), "Concordia University");
     assert.equal(await text("#school2-pill"), "Dawson College");
-    assert.deepEqual([await text("#degree"), await text("#degree2")], ["Bachelors", "College Diploma"]);
+    assert.deepEqual([await text("#degree"), await text("#degree2")], ["Bachelors", "Associate's Degree/Cegep"]);
   });
+
+  for (const [offered, expected] of [
+    ["DEC|Associate's Degree|College Diploma", "DEC"],
+    ["CEGEP|Associate's Degree|College Diploma", "CEGEP"],
+    ["Associate's Degree|College Diploma", "Associate's Degree"],
+    ["Associates Degree|College Diploma", "Associates Degree"],
+    ["College Diploma", "College Diploma"],
+  ]) {
+    await page.goto(`${base}/workday-education.html?degrees=${encodeURIComponent(offered)}`);
+    await fill();
+    await check(`DEC degree, offered ${offered.replaceAll("|", " / ")}: picks ${expected}`, async () => {
+      assert.deepEqual([await text("#degree"), await text("#degree2")], ["Bachelors", expected]);
+    });
+  }
 
   for (const mode of ["nomatch", "ignore"]) {
     await page.goto(`${base}/workday-education.html?fos=${mode}`);
@@ -607,7 +621,7 @@ try {
   await check("workday: second entry (optional DEC) gets its own school, degree, field and years", async () => {
     assert.deepEqual(
       [await text("#school2-pill"), await text("#degree2"), await text("#fos2-pill"), await text("#from2-d"), await text("#to2-d")],
-      ["Dawson College", "College Diploma", "Pure and Applied Science", "2023", "2025"],
+      ["Dawson College", "Associate's Degree/Cegep", "Pure and Applied Science", "2023", "2025"],
     );
     assert.equal(await text("#degree"), "Bachelors", "the first entry's degree is untouched");
     const schoolSearches = (await page.evaluate(() => window.searches)).filter((x) => x.startsWith("school"));

@@ -136,9 +136,10 @@ class EducationBlocks extends EntryBlocks {
     if (get(this.ctx.profile, `education.${index}.optional`) !== true) return true;
     const degree = this.fields.find((f) => (f.kind === "select" || f.kind === "combobox") && sectionOf(f.el) === "education" && ruleOf(f, this.ctx) === "degree");
     if (!degree) return true;
-    const [value, ...options] = variants(this.ctx.profile, `education.${index}.degree`);
-    if (!value) return false;
-    return degree.kind === "combobox" ? comboOffers(degree.el, { value, options }) : !!chooseOption(choicesOf(degree), { value, options });
+    // The same answer the entry's own degree box will get, so both agree on what counts.
+    const m = matchField(degree, { ...this.ctx, eduIndex: index });
+    if ("unmatched" in m || !("value" in m.answer)) return false;
+    return degree.kind === "combobox" ? comboOffers(degree.el, m.answer) : !!chooseOption(choicesOf(degree), m.answer);
   }
 }
 

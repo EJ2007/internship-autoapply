@@ -191,7 +191,11 @@
       list = document.createElement("ul");
       list.setAttribute("role", "listbox");
       list.className = "list";
-      const all = ["Select One", "Non-Degree/Certification Program", "Associate's Degree/Cegep", "Post Graduate", "High School/GED/Equivalent", "College Diploma", "Bachelors", "Masters", "Doctoral"];
+      // ?degrees=A|B: the college-level options offered, in place of Capital One's.
+      const college = (new URLSearchParams(location.search).get("degrees") ?? "Associate's Degree/Cegep|College Diploma").split("|");
+      const all = ["Select One", "Non-Degree/Certification Program", "Post Graduate", "High School/GED/Equivalent", "College Diploma", "Bachelors", "Masters", "Doctoral"]
+        .flatMap((o) => (o === "College Diploma" ? college.slice().reverse() : [o])); // best one last
+
       const draw = (options) => {
         for (const o of options) {
           const li = document.createElement("li");

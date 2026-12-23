@@ -114,7 +114,7 @@
         "aliases": []
       },
       "optional": true,
-      "_optionalNote": "Only added when the site's degree dropdown has a matching option (DEC/CEGEP/College Diploma). Otherwise skipped.",
+      "_optionalNote": "Only added when the site's degree dropdown has a matching option (DEC/CEGEP, then Associate's Degree, then College Diploma). Otherwise skipped.",
       "degree": {
         "value": "DEC (Diploma of College Studies)",
         "search": "DEC",

@@ -300,14 +300,15 @@ export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboRes
   let hit = chooseOption(toChoices(visibleOptions(el, search ?? el)), a);
   let typed = false;
   // A list without a search box may still be drawing its rows: look again once it settles.
-  if (!hit?.sure && !search && visibleOptions(el, el).length) {
+  // A ranked answer needs the whole list: a better option may still be on its way or out of view.
+  if ((!hit?.sure || a.ranked) && !search && visibleOptions(el, el).length) {
     await settle(el, el);
-    hit = chooseOption(toChoices(visibleOptions(el, el)), a) ?? hit;
+    hit = (a.ranked && (await scrollThrough(el, el, a))) || (chooseOption(toChoices(visibleOptions(el, el)), a) ?? hit);
   }
 
-  if (!hit?.sure && search) {
+  if ((!hit?.sure || a.ranked) && search) {
     // Try every spelling of the real answer before settling for a second-best one.
-    const exact = [...new Set([a.search, a.value, ...(a.options ?? [])].filter((t): t is string => !!t))].slice(0, 5);
+    const exact = a.ranked?.flat() ?? [...new Set([a.search, a.value, ...(a.options ?? [])].filter((t): t is string => !!t))].slice(0, 5);
     const terms = [...exact.map((term) => ({ term, sureOnly: true })), ...(a.fallbacks ?? []).map((term) => ({ term, sureOnly: false }))];
     hit = null;
     for (const { term, sureOnly } of terms) {

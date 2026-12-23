@@ -32,6 +32,8 @@ export type Answer =
       kind?: "date" | "number";
       /** Other accepted spellings, for dropdowns and choices. */
       options?: string[];
+      /** Groups of accepted options, best first: a later group counts only if no earlier one is offered. */
+      ranked?: string[][];
       /** What to type into a searchable dropdown ("Software Eng"). */
       search?: string;
       /** Acceptable but approximate options: filled yellow. */
@@ -164,6 +166,14 @@ export const FOUND_VIA_FALLBACKS: Record<FoundVia, string[]> = {
   Other: [],
 };
 
+/** A Quebec college diploma, and what to pick for it, best first. */
+const QUEBEC_DEC = /^dec\b|\bcegep\b|diploma of college studies|diplome d etudes collegiales/;
+const DEC_OPTIONS = [
+  ["DEC", "CEGEP", "Diploma of College Studies", "Diplôme d'études collégiales"],
+  ["Associate's Degree", "Associate Degree", "Associates Degree"],
+  ["College Diploma"],
+];
+
 /** Programming languages are never spoken languages. */
 const PROGRAMMING = /programming|coding|\bcode\b|software|computer|technical|framework|scripting|langages? de programmation/;
 
@@ -295,6 +305,7 @@ export const RULES: Rule[] = [
   { id: "degree", section: "education", match: /\bdegree\b|diplome|level of education|education level/,
     answer: (c) => {
       const a = fromProfile(c, `${edu(c)}.degree`, "degree");
+      if ("value" in a && [a.value, ...(a.options ?? [])].some((v) => QUEBEC_DEC.test(normalize(v)))) return { ...a, ranked: DEC_OPTIONS };
       return "value" in a && /^bachelor/i.test(a.value) ? { ...a, options: [...(a.options ?? []), "Bachelors", "Bachelors Degree", "Bachelor Degree", "Bachelor"] } : a;
     } },
   { id: "program", section: "education", match: /\bmajor\b|\bprogram\b|field of study|discipline|area of study|specialization|concentration|programme|domaine d etudes/,

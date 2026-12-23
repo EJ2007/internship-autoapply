@@ -76,6 +76,15 @@ export function chooseOption(choices: Choice[], a: Extract<Answer, { value: stri
     .map(normalize)
     .filter(Boolean);
 
+  // Ranked answers (a DEC): "Associate's Degree/Cegep" beats an exact "College Diploma".
+  for (const group of (a.ranked ?? []).map((g) => g.map(normalize))) {
+    const exact = only(list.filter((o) => group.includes(o.t)));
+    if (exact) return { choice: exact.c, sure: true };
+    const hits = group.map((w) => list.filter((o) => hasPhrase(o.t, w)));
+    const hit = hits.map(only).find(Boolean);
+    if (hit) return { choice: hit.c, sure: true };
+    if (hits.some((h) => h.length)) return null; // several fit equally well
+  }
   for (const w of wanted) {
     const hit = only(list.filter((o) => o.t === w)) ?? only(list.filter((o) => o.v === w));
     if (hit) return { choice: hit.c, sure: true };

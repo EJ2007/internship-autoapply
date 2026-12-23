@@ -96,7 +96,8 @@ user's résumé plus a Q&A session.
 **Education entries** are listed most-important first. The first entry is always
 filled (and is the one used when a form has room for only one school). Entries
 with `"optional": true` (e.g. a Quebec DEC) are only added when the site's degree
-dropdown has an option matching the entry's degree value/aliases; otherwise the
+dropdown has an option matching the entry's degree value/aliases (for a DEC, in
+order: DEC or CEGEP, Associate's Degree, College Diploma); otherwise the
 engine skips them and never clicks "Add another education". With a free-text
 degree field, optional entries are filled normally.
 
