@@ -44,7 +44,7 @@ How to read it:
 | Job end date | `end(ed)?(date / month / year)`, `end(ed)? (date / month / year)`, `to`, `date to`, `to date`, `date de fin` | `salary` |
 | Job title | `title`, `(position / role / poste)( held)?`, `intitule du poste` | `supervisor`, `manager s`, `reference` |
 | Job location | `location`, `city`, `lieu`, `ville` | – |
-| Employer | `company`, `employer`, `organi[s/z]ation`, `entreprise`, `employeur` | `phone`, `address`, `website`, `url`, `contact`, `supervisor`, `industry`, `type`, `size`, `province`, `country`, `postal`, `why` |
+| Employer | `company`, `employer`, `organi[s/z]ation`, `entreprise`, `employeur` | `phone`, `address`, `website`, `url`, `contact`, `supervisor`, `industry`, `type`, `size`, `province`, `country`, `postal`, `postcode`, `post code`, `zip`, `zipcode`, `zip code`, `why` |
 
 ## Languages section (one entry per spoken language)
 
@@ -81,7 +81,7 @@ How to read it:
 | Phone extension (left blank) | `extension`, `ext`<br>or autocomplete=`tel-extension` | – |
 | Phone number | `phone`, `mobile`, `cell`, `telephone`, `tel`<br>or autocomplete=`tel`, `tel-national` | `type`, `device` |
 | Address line 2 / apartment | `address line 2`, `address 2`, `apt`, `apartment`, `suite`, `unit`, `appartement`<br>or autocomplete=`address-line2` | – |
-| Postal code | `postal`, `zip`, `code postal`<br>or autocomplete=`postal-code` | – |
+| Postal code | `postal`, `postcode`, `post code`, `zip`, `zipcode`, `zip code`, `code postal`<br>or autocomplete=`postal-code` | – |
 | Street address | `address line 1`, `address 1`, `street`, `address`, `home address`, `mailing address`, `residential address`, `adresse`, `(current )?address`<br>or autocomplete=`street-address`, `address-line1` | `email`, `e mail`, `line 2`, `web`, `url`, `ip` |
 | Preferred work location (left for you) | `preferred (work / job / office )?location`, `location preference`, `which (office / location / city)`, `preferred city` | – |
 | Current location | `current (location / city)`, `where are you (currently )?(located / based)`, `location`, `city of residence` | – |

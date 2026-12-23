@@ -1,3 +1,5 @@
+import { tidyIfStopped, wait } from "./stop";
+
 /**
  * Set a value the way a real user would, so React / Vue / Angular forms notice.
  * Frameworks track the value through the prototype setter, so we call that
@@ -49,7 +51,8 @@ export function formatNumber(v: string): string {
   return v.replace(/[^\d.]/g, "");
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Not interrupted by Stop: half a date is worse than finishing it (under a second). */
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** What the box shows now. Segment boxes ("MM") keep their number in aria-valuenow. */
 export function shownValue(el: HTMLInputElement | HTMLTextAreaElement): string {
@@ -118,7 +121,16 @@ export async function typeText(el: HTMLInputElement | HTMLTextAreaElement, text:
  * type it; for dates, also try digits only (masks add the "/" themselves).
  * Returns false, with the box emptied again, when nothing worked.
  */
-export async function fillAndCheck(el: HTMLInputElement | HTMLTextAreaElement, value: string, isDate: boolean): Promise<boolean> {
+export function fillAndCheck(el: HTMLInputElement | HTMLTextAreaElement, value: string, isDate: boolean): Promise<boolean> {
+  return tidyIfStopped(
+    () => tryToFill(el, value, isDate),
+    () => {
+      if (!kept(el, value)) setNativeValue(el, ""); // half-typed: the next fill would take it for an answer
+    },
+  );
+}
+
+async function tryToFill(el: HTMLInputElement | HTMLTextAreaElement, value: string, isDate: boolean): Promise<boolean> {
   const keyDriven = el.getAttribute("role") === "spinbutton";
   if (!keyDriven) {
     setNativeValue(el, value);
@@ -176,13 +188,13 @@ export async function fillDateParts(segments: HTMLInputElement[], values: string
         target.dispatchEvent(new InputEvent("input", { bubbles: true, data: ch, inputType: "insertText" }));
       }
       target.dispatchEvent(new KeyboardEvent("keyup", opts));
-      await wait(30);
+      await pause(30);
     }
   }
   const last = document.activeElement as HTMLElement | null;
   last?.dispatchEvent(new Event("change", { bubbles: true }));
   last?.blur();
-  await wait(300); // two-digit years and padding settle after leaving
+  await pause(300); // two-digit years and padding settle after leaving
   const shown = segmentValues(segments);
   return shown.every((v, i) => sameNumber(v, values[i]));
 }

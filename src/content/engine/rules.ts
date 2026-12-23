@@ -225,7 +225,7 @@ export const RULES: Rule[] = [
   // ---- address ----
   { id: "addressLine2", match: /address line 2|address 2|\bapt\b|apartment|suite|\bunit\b|appartement/,
     autocomplete: ["address-line2"], answer: (c) => fromProfile(c, "address.unit", "unit / apartment") },
-  { id: "postalCode", match: /postal|\bzip\b|code postal/, autocomplete: ["postal-code"],
+  { id: "postalCode", match: /postal|\bpost ?code\b|\bzip\b|\bzip ?code\b|code postal/, autocomplete: ["postal-code"],
     answer: (c) => fromProfile(c, "address.postalCode", "postal code") },
   { id: "street", match: /address line 1|address 1|street|^address$|home address|mailing address|residential address|\badresse\b|^(current )?address/,
     exclude: /e ?mail|line 2|\bweb\b|\burl\b|\bip\b/, autocomplete: ["street-address", "address-line1"],
@@ -334,7 +334,7 @@ export const RULES: Rule[] = [
       return "value" in a && /\b(city|ville)\b/.test(q) && !/province|state/.test(q) ? { ...a, value: a.value.split(",")[0].trim() } : a;
     } },
   { id: "jobCompany", section: "experience", sectionOnly: true, match: /\bcompany\b|\bemployer\b|organi[sz]ation|entreprise|employeur/,
-    exclude: /phone|address|website|\burl\b|contact|supervisor|industry|\btype\b|\bsize\b|province|country|postal|\bwhy\b/,
+    exclude: /phone|address|website|\burl\b|contact|supervisor|industry|\btype\b|\bsize\b|province|country|postal|\bpost ?code\b|\bzip\b|\bzip ?code\b|\bwhy\b/,
     answer: (c) => fromProfile(c, `${job(c)}.company`, "employer") },
 
   // ---- availability & pay ----

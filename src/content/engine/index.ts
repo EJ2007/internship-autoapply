@@ -9,6 +9,7 @@ import { get, withoutBlankEntries } from "./profile";
 import { datePart, displayLabel, elementDatePart, segmentPart } from "./question";
 import { websites, type RuleContext } from "./rules";
 import { isVisible, scanFields, type Field } from "./scan";
+import { checkStopped, wait } from "./stop";
 import { normalize } from "./text";
 
 export type ItemStatus = "filled" | "uncertain" | "needs-user" | "already-filled" | "skipped";
@@ -59,8 +60,6 @@ const SETTLE_MS = 500;
 const CHOICE_PAUSE_MS = 150;
 /** Agreements are the user's to make, never ours. */
 export const CONSENT = /\b(agree|consent|certify|acknowledge|accept|confirm|attest|declare|terms|privacy|subscribe|newsletter|alerts?)\b/;
-
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function currentValue(f: Field): string {
   if (f.group) return f.group.some((r) => r.checked) ? "checked" : "";
@@ -355,6 +354,7 @@ export async function fillPage(context: RuleContext, hl: Highlighter): Promise<F
     };
 
     for (const field of fields) {
+      checkStopped();
       const inEducation = sectionOf(field.el) === "education";
       if (inEducation) sawEducation = true;
       let m = matchField(field, ctx);

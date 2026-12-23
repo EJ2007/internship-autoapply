@@ -329,6 +329,15 @@ try {
     assert.equal(await page.evaluate(() => window.adds), 1);
   });
 
+  // ---------- postal code wordings ----------
+  await page.goto(`${base}/postcode.html`);
+  await fill();
+  await check("postal code: postcode, post code, zipcode, zip code, zip…", async () => {
+    for (const id of ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "zipcode"]) assert.equal(await val(id), "H0H 0H0", id);
+    assert.equal(await val("company"), "Example Robotics Inc.");
+    assert.deepEqual([await val("cz"), await val("cp")], ["", ""], "an employer's postal code is neither mine nor the employer's name");
+  });
+
   // ---------- other people ----------
   await page.goto(`${base}/people.html`);
   const rPeople = await fill();
@@ -728,7 +737,7 @@ try {
       nodeIds.map(async (nodeId) => {
         const { object } = await cdp.send("DOM.resolveNode", { nodeId });
         const call = (fn) => cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: fn, returnByValue: true }).then((r) => r.result.value);
-        return { text: await call("function(){return this.innerText}"), click: () => call("function(){this.click()}") };
+        return { text: await call("function(){return this.innerText}"), visible: await call("function(){return this.getClientRects().length > 0}"), click: () => call("function(){this.click()}") };
       }),
     );
   };
@@ -747,6 +756,54 @@ try {
     assert.equal((await inPanel(".status"))[0].text, "Filled 24 of 27 fields · 3 need you · 2 to check");
     assert.equal((await inPanel(".item")).length, 5);
   });
+  // ---------- Stop button ----------
+  const stopVisible = async () => (await inPanel(".stop"))[0].visible;
+  const pressPanel = async (sel) => (await inPanel(sel))[0].click();
+  const fillEnds = async () => { while (await stopVisible()) await page.waitForTimeout(100); };
+  const defaultPanel = async () => {
+    assert.equal(await stopVisible(), false, "Stop is hidden again");
+    assert.equal((await inPanel(".status"))[0].text, "", "no report");
+    assert.equal((await inPanel(".item")).length, 0);
+    assert.equal(await page.$("autoapply-highlights"), null, "no outlines");
+  };
+  await page.goto(`${base}/workday-languages.html`);
+  await pressPanel(".pill");
+  await check("Stop button: shown only while filling; ends the fill at once, back to the default panel", async () => {
+    await defaultPanel();
+    await pressPanel(".fill");
+    assert.equal(await stopVisible(), true);
+    const tags = () => page.$$eval("#skill-tags [data-automation-id=promptOption]", (ts) => ts.length);
+    await page.waitForSelector("#skill-tags [data-automation-id=promptOption]", { state: "attached" });
+    await pressPanel(".stop");
+    await defaultPanel();
+    await page.waitForTimeout(1500);
+    const soFar = await tags();
+    assert.ok(soFar < 13, "stopped partway through the skills");
+    await page.waitForTimeout(1500);
+    assert.equal(await tags(), soFar, "nothing more is typed");
+    assert.equal(await val("skills"), "", "nothing half-typed left behind");
+    await defaultPanel();
+  });
+  await check("Stop button: filling again finishes the job as usual", async () => {
+    await pressPanel(".fill");
+    await fillEnds();
+    assert.equal((await inPanel(".status"))[0].text, "Filled 18 of 18 fields");
+    assert.equal(await page.evaluate(() => window.adds), 2, "no extra language entry");
+    assert.equal(await page.$$eval("#skill-tags [data-automation-id=promptOption]", (ts) => ts.length), 13);
+  });
+  await page.goto(`${base}/workday-education.html?nopas&onesci`);
+  await pressPanel(".pill");
+  await check("Stop button: a search already sent leaves no half-typed text and no wrong pick", async () => {
+    await pressPanel(".fill");
+    // Enter was just pressed on "science": the site is about to choose "Actuarial Science" by itself.
+    await page.waitForFunction(() => window.searches.includes("fos2:science"), null, { polling: 20 });
+    await pressPanel(".stop");
+    await defaultPanel();
+    await page.waitForTimeout(2000);
+    assert.equal(await val("fos2"), "");
+    assert.equal(await text("#fos2-pill"), "");
+  });
+
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 
   if (HEADED) {

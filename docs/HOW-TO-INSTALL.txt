@@ -26,7 +26,7 @@ everything in the sample.
 USE IT
 1. Open a job application page. If it was already open, refresh it.
 2. Click "Fill this page" on the floating panel. If you don't see the panel,
-   click the extension's icon.
+   click the extension's icon. To stop it halfway, click "Stop".
 3. Check everything. Green = filled, yellow = please check, red = needs you.
 4. Upload your resume and submit yourself. The extension never submits.
 

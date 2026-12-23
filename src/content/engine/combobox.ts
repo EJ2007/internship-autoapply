@@ -1,6 +1,7 @@
 import { chooseOption, isPlaceholder, type Choice } from "./choose";
 import { setNativeValue } from "./fill";
 import type { Answer } from "./rules";
+import { tidyIfStopped, wait } from "./stop";
 import { cleanText, normalize } from "./text";
 
 /**
@@ -23,8 +24,10 @@ const NOT_AN_OPTION = /^(create|add|use) |^(no (options|results|matches)|loading
 const OPEN_MS = 1500;
 const SEARCH_MS = 3500;
 const POLL_MS = 100;
+const LATE_PICK_MS = 1200;
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A search box we typed into and haven't picked an answer for yet. */
+let halfTyped: HTMLInputElement | null = null;
 
 function shown(el: Element): boolean {
   const r = el.getBoundingClientRect();
@@ -98,7 +101,11 @@ export function chosenTags(el: HTMLElement): string[] {
  * site turns it into a tag. If it shows results instead, pick the exact one.
  * Items already there are left alone.
  */
-export async function fillTags(el: HTMLInputElement, items: string[]): Promise<{ added: string[]; missing: string[] }> {
+export function fillTags(el: HTMLInputElement, items: string[]): Promise<{ added: string[]; missing: string[] }> {
+  return tidyIfStopped(() => addTags(el, items), () => tidyUp(el, chosenTag(el), () => true));
+}
+
+async function addTags(el: HTMLInputElement, items: string[]): Promise<{ added: string[]; missing: string[] }> {
   const added: string[] = [];
   const missing: string[] = [];
   // Plain lowercase, not normalize(): a "C++" tag doesn't mean "C" is there.
@@ -204,6 +211,7 @@ function toChoices(options: HTMLElement[]): Choice[] {
       value: o.getAttribute("data-value") ?? text,
       selected: o.getAttribute("aria-selected") === "true",
       pick: () => {
+        halfTyped = null;
         o.scrollIntoView({ block: "nearest" });
         mouse(o, "pointermove", "mouseover", "mousemove", "pointerdown", "mousedown", "pointerup", "mouseup", "click");
       },
@@ -249,7 +257,23 @@ async function close(el: HTMLElement) {
 
 /** Type into the search box without leaving it (leaving would close the list). */
 function type(input: HTMLInputElement, text: string) {
+  halfTyped = text ? input : null;
   setNativeValue(input, text, { keepFocus: true });
+}
+
+/**
+ * After Stop: no half-typed search, no open list, and no wrong answer. A search
+ * already sent can still make the site choose its only result a moment later.
+ */
+async function tidyUp(el: HTMLElement, before: string, isAnswer: (text: string) => boolean) {
+  const search = halfTyped;
+  if (search) {
+    type(search, "");
+    for (let t = 0; t < LATE_PICK_MS && chosenTag(el) === before; t += POLL_MS) await wait(POLL_MS);
+    const late = chosenTag(el);
+    if (late && late !== before && !isAnswer(late)) await removeTag(el, search);
+  }
+  await close(el);
 }
 
 type Wanted = Extract<Answer, { value: string }>;
@@ -290,7 +314,14 @@ async function searchResult(el: HTMLElement, search: HTMLElement, a: Wanted, sur
   return null;
 }
 
-export async function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboResult> {
+export function fillCombobox(el: HTMLElement, a: Wanted): Promise<ComboResult> {
+  const before = chosenTag(el);
+  const isAnswer = (text: string) => !!chooseOption([{ text, value: text, selected: true, pick: () => {} }], a)?.sure;
+  halfTyped = null;
+  return tidyIfStopped(() => searchAndPick(el, a), () => tidyUp(el, before, isAnswer));
+}
+
+async function searchAndPick(el: HTMLElement, a: Wanted): Promise<ComboResult> {
   await open(el);
   // The search box is the control itself, or one that appeared inside the popup.
   const active = document.activeElement;
@@ -373,7 +404,11 @@ async function settle(el: HTMLElement, search: HTMLElement) {
  * Does the list offer this answer? Only opens and reads it; never types or picks.
  * null: the list couldn't be read (it didn't open, or showed no options yet).
  */
-export async function comboOffers(el: HTMLElement, a: Wanted): Promise<boolean | null> {
+export function comboOffers(el: HTMLElement, a: Wanted): Promise<boolean | null> {
+  return tidyIfStopped(() => readOffers(el, a), () => close(el));
+}
+
+async function readOffers(el: HTMLElement, a: Wanted): Promise<boolean | null> {
   if (await open(el)) await settle(el, el);
   const choices = toChoices(visibleOptions(el, el));
   // A long list may draw only the rows in view (opened at the current answer): read it all.

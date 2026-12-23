@@ -2,6 +2,7 @@ import { getLearnedAnswers, getProfile, getSettings, saveLearnedAnswers, saveSet
 import type { Message } from "../shared/types";
 import { fillPage, type FillReport, type Learnable } from "./engine";
 import { answerOf, findSaved, parseKeywords, suggestKeywords } from "./engine/learn";
+import { clearStop, FillStopped, stopFill } from "./engine/stop";
 import { SavePrompt } from "./savePrompt";
 import { Highlighter } from "./engine/highlight";
 import { scanFields } from "./engine/scan";
@@ -20,7 +21,6 @@ function jumpTo(target: HTMLElement) {
 async function main() {
   const settings = await getSettings();
   const highlighter = new Highlighter((el) => panel.resolve(el));
-  let filling = false;
 
   // ---- extra feature: offer to save answers the user gives in red / yellow fields ----
   // Everything about it is in this block, engine/learn.ts and savePrompt.ts; with
@@ -79,16 +79,70 @@ async function main() {
     }, true);
   }
 
-  async function runFill(): Promise<Omit<FillReport, "attention" | "learnable"> | { error: string }> {
+  type FillResult = Omit<FillReport, "attention" | "learnable"> | { error: string };
+  interface Run {
+    /** The user pressed Stop. */
+    stopped: boolean;
+    /** Working on the page (not still waiting for a stopped fill to tidy up). */
+    active: boolean;
+    done: Promise<FillResult>;
+  }
+  let run: Run | null = null;
+
+  /** Fill the page; while a fill is running, that one is returned instead of starting another. */
+  function startFill(): Promise<FillResult> {
+    if (run && !run.stopped) return run.done;
+    const previous = run?.done;
+    const me: Run = { stopped: false, active: false, done: Promise.resolve({ error: "stopped" }) };
+    run = me;
+    panel.startFilling();
+    me.done = (async (): Promise<FillResult> => {
+      try {
+        await previous;
+        if (me.stopped) return { error: "stopped" };
+        me.active = true;
+        return await runFill(me);
+      } catch (e) {
+        if (me.stopped || e instanceof FillStopped) return { error: "stopped" };
+        console.error("[AutoApply]", e);
+        panel.setStatus("Something went wrong. Click Fill this page to try again.");
+        return { error: "failed" };
+      } finally {
+        if (me.active) clearStop();
+        me.active = false;
+        if (run === me) {
+          run = null;
+          panel.endFilling();
+        }
+      }
+    })();
+    return me.done;
+  }
+
+  /** Stop right away: back to the default panel, no report. What's already filled stays. */
+  function stop() {
+    if (!run || run.stopped) return;
+    run.stopped = true;
+    if (run.active) stopFill();
+    watched = [];
+    queue.length = 0;
+    highlighter.clear();
+    panel.reset();
+  }
+
+  async function runFill(me: Run): Promise<FillResult> {
     const profile = await getProfile();
     if (!profile) {
       panel.setStatus("No profile yet: click ⚙ to import it.");
       return { error: "no-profile" };
     }
     const { foundVia, savedAnswers } = await getSettings();
-    panel.setStatus("Filling…");
     const learned = savedAnswers ? await getLearnedAnswers() : undefined;
     const report = await fillPage({ profile, foundVia, learned }, highlighter);
+    if (me.stopped) {
+      highlighter.clear();
+      throw new FillStopped();
+    }
     watched = savedAnswers ? report.learnable : [];
     queue.length = 0;
     panel.showReport(report);
@@ -98,11 +152,8 @@ async function main() {
 
   const panel = new Panel(
     {
-      onFill: () => {
-        if (filling) return; // ignore double clicks while a fill is running
-        filling = true;
-        void runFill().finally(() => (filling = false));
-      },
+      onFill: () => void startFill(), // a double click doesn't start a second fill
+      onStop: stop,
       onFoundViaChange: (v) => void saveSettings({ foundVia: v }),
       onJump: (target) => {
         if (!target.isConnected) return panel.setStatus("The page has changed. Click Fill again to refresh the list.");
@@ -121,7 +172,7 @@ async function main() {
     if (msg.type === "toggle-panel") panel.toggle();
     if (msg.type === "fill") {
       panel.expand();
-      void runFill().then(sendResponse);
+      void startFill().then(sendResponse);
       return true; // async response
     }
   });

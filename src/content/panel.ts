@@ -7,6 +7,7 @@ import { FOUND_VIA_OPTIONS, type FoundVia } from "../shared/types";
  */
 export interface PanelCallbacks {
   onFill: () => void;
+  onStop: () => void;
   onFoundViaChange: (v: FoundVia) => void;
   onOpenSettings: () => void;
   onJump: (target: HTMLElement) => void;
@@ -36,6 +37,11 @@ select { font: inherit; padding: 3px 6px; border: 1px solid #d4d4d8; border-radi
   border: 0; border-radius: 7px; background: #2563eb; color: #fff;
 }
 .fill:hover { background: #1d4ed8; }
+.stop {
+  float: right; margin: 5px 0 0 8px; font: inherit; font-weight: 600; padding: 2px 12px; cursor: pointer;
+  border: 1px solid #dc2626; border-radius: 6px; background: #fff; color: #dc2626;
+}
+.stop:hover { background: #fef2f2; }
 .status { margin-top: 8px; color: #52525b; min-height: 1.4em; }
 .note { margin-top: 4px; font-size: 12px; color: #15803d; }
 .list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
@@ -58,6 +64,7 @@ export class Panel {
   private select: HTMLSelectElement;
   private listEl: HTMLElement;
   private noteEl: HTMLElement;
+  private stopEl: HTMLElement;
   private noteTimer = 0;
   private report: Pick<FillReport, "filled" | "total"> | null = null;
   private items: AttentionItem[] = [];
@@ -81,6 +88,7 @@ export class Panel {
             <select>${FOUND_VIA_OPTIONS.map((o) => `<option>${o}</option>`).join("")}</select>
           </label>
           <button class="fill">Fill this page</button>
+          <button class="stop" hidden>Stop</button>
           <div class="status" role="status"></div>
           <div class="note" hidden></div>
           <ul class="list"></ul>
@@ -92,6 +100,7 @@ export class Panel {
     this.statusEl = root.querySelector(".status")!;
     this.listEl = root.querySelector(".list")!;
     this.noteEl = root.querySelector(".note")!;
+    this.stopEl = root.querySelector(".stop")!;
     this.select = root.querySelector("select")!;
     this.select.value = foundVia;
 
@@ -99,6 +108,8 @@ export class Panel {
     root.querySelector(".min")!.addEventListener("click", () => this.collapse());
     root.querySelector(".settings")!.addEventListener("click", cb.onOpenSettings);
     root.querySelector(".fill")!.addEventListener("click", cb.onFill);
+    // detail > 1: the second half of a double-click on Fill, not a press of Stop.
+    this.stopEl.addEventListener("click", (e) => e.detail <= 1 && cb.onStop());
     this.select.addEventListener("change", () => cb.onFoundViaChange(this.select.value as FoundVia));
   }
 
@@ -137,6 +148,23 @@ export class Panel {
       this.dismissed = false;
       this.expand();
     }
+  }
+
+  /** While a fill runs: "Filling…" and the Stop button. */
+  startFilling() {
+    this.setStatus("Filling…");
+    this.stopEl.hidden = false;
+  }
+
+  endFilling() {
+    this.stopEl.hidden = true;
+  }
+
+  /** Back to how the panel looks before any fill. */
+  reset() {
+    this.endFilling();
+    this.setStatus("");
+    this.noteEl.hidden = true;
   }
 
   /** Plain message; clears any earlier report. */

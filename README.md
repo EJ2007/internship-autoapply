@@ -25,6 +25,8 @@ Free · about 40 KB · [How to install](#option-a-download-it) · [Build from so
   red = needs you. Nothing is added to what gets submitted.
 - **Doesn't guess.** Unclear questions are left for you, existing answers are never
   overwritten, and "I agree" boxes are never ticked.
+- **Stop button.** Appears while it's filling. Stop any time and carry on by hand,
+  or click **Fill this page** again.
 - **"Found via" picker.** Choose LinkedIn / Indeed / Jobright / Other once per
   application to answer "How did you hear about us?".
 - **Private by design.** No accounts, no servers, no AI calls. Your data lives in
@@ -87,7 +89,8 @@ your own profile before applying anywhere: it replaces the sample completely.
 
 1. Open a job application page. If it was open before you installed, refresh it.
 2. Click **Fill this page** on the floating panel. No panel? Click the
-   extension's toolbar icon (pin it from the puzzle menu).
+   extension's toolbar icon (pin it from the puzzle menu). If it gets stuck,
+   click **Stop**.
 3. Check every answer, fix what's yellow or red, upload your résumé, and submit
    yourself. On multi-page applications, click **Fill this page** on each page.
 
@@ -187,6 +190,7 @@ refresh any open application tabs.
 │   │       ├── combobox.ts  open, search and pick in custom dropdowns
 │   │       ├── text.ts      text clean-up helpers
 │   │       ├── fill.ts      set values so React/Vue/Angular notice
+│   │       ├── stop.ts      the Stop button: breaks out of any wait
 │   │       ├── highlight.ts green/yellow/red overlays
 │   │       └── index.ts     runs a fill, builds the report
 │   ├── options/             settings page: profile editor, saved answers

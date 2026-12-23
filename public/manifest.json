@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Internship AutoApply",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fills job application forms from your local profile. You review and submit.",
   "permissions": ["storage"],
   "background": { "service_worker": "background.js", "type": "module" },
