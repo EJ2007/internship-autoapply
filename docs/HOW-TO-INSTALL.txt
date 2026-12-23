@@ -1,0 +1,41 @@
+INTERNSHIP AUTOAPPLY - HOW TO INSTALL
+
+You need Google Chrome on a computer. Nothing else.
+
+INSTALL
+1. Unzip the download and put the "internship-autoapply" folder somewhere
+   permanent (e.g. Documents). Chrome runs the extension from this folder,
+   so don't move or delete it afterwards.
+2. In Chrome, open   chrome://extensions
+3. Turn on "Developer mode" (top right).
+4. Click "Load unpacked" and select the "extension" folder inside
+   "internship-autoapply".
+5. The settings page opens by itself.
+6. Click the puzzle icon in Chrome's toolbar and pin Internship AutoApply.
+
+ADD YOUR INFO
+1. On the settings page, click "Import JSON" and choose blank-profile.json.
+2. Fill in your details on that page and click Save. Anything you leave blank
+   is left for you to answer on the form.
+3. Click "Export JSON" to keep a backup of your profile.
+
+Just want to look around first? Import sample-profile.json, a made-up person.
+Import your own profile before applying to a real job: importing replaces
+everything in the sample.
+
+USE IT
+1. Open a job application page. If it was already open, refresh it.
+2. Click "Fill this page" on the floating panel. If you don't see the panel,
+   click the extension's icon.
+3. Check everything. Green = filled, yellow = please check, red = needs you.
+4. Upload your resume and submit yourself. The extension never submits.
+
+UPDATE TO A NEWER VERSION
+1. Download the new zip and replace the files in your "extension" folder.
+2. On chrome://extensions, click the reload arrow on the extension's card.
+   Your profile stays. Don't click Remove: that deletes your profile.
+
+PRIVACY
+Your profile stays in your own Chrome. Nothing is sent to a server.
+
+Code and help: https://github.com/EJ2007/internship-autoapply

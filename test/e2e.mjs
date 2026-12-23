@@ -72,8 +72,31 @@ async function check(name, fn) {
 
 try {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
-  // Close the settings tab opened on install.
+  // ---------- first use: import a profile on the settings page ----------
   await new Promise((r) => setTimeout(r, 500));
+  const settings = context.pages().find((p) => p.url().startsWith("chrome-extension://"));
+  await check("settings page opens on install and imports the sample profile", async () => {
+    assert.ok(settings, "settings page opened");
+    await settings.setInputFiles("#import", join(ROOT, "examples", "sample-profile.json"));
+    await settings.waitForFunction(() => /^Imported/.test(document.getElementById("status").textContent));
+    assert.ok((await settings.$$("#profile > fieldset")).length > 10);
+  });
+  await check("blank profile: filled in on the settings page and used; the rest left for the user, no empty entries added", async () => {
+    await settings.setInputFiles("#import", join(ROOT, "examples", "blank-profile.json"));
+    await settings.waitForFunction(() => /blank-profile/.test(document.getElementById("status").textContent));
+    await settings.locator(".row", { hasText: /^First Name$/ }).locator("input").fill("Robin");
+    await settings.click("#save");
+    await settings.waitForFunction(() => /^Saved/.test(document.getElementById("status").textContent));
+    const form = await context.newPage();
+    await form.goto(`${base}/application.html`);
+    const filled = (await fill()).items.filter((i) => i.value !== undefined);
+    assert.deepEqual(filled.map((i) => i.value), ["Robin", "LinkedIn"]);
+    await form.goto(`${base}/workday-languages.html?add`);
+    await fill();
+    assert.equal(await form.evaluate(() => window.adds ?? 0), 0);
+    await form.close();
+  });
+  // Close the settings tab opened on install.
   for (const p of context.pages()) if (p.url().startsWith("chrome-extension://")) await p.close();
 
   const profile = JSON.parse(await readFile(join(ROOT, "examples", "sample-profile.json"), "utf8"));

@@ -1,6 +1,7 @@
 # Dependencies & build output
 node_modules/
 dist/
+release/
 
 # Personal data: stays on this computer, never pushed to GitHub
 personal/

@@ -5,7 +5,7 @@ import { answerOf, describeKeywords, findSaved, isLearnable, learnKey, LEARNED_R
 import { fillAndCheck, fillDateParts, formatDate, formatNumber, segmentValues, shownValue } from "./fill";
 import type { Highlighter } from "./highlight";
 import { headingOf, matchField, sectionOf, type Match } from "./match";
-import { get, variants } from "./profile";
+import { get, withoutBlankEntries } from "./profile";
 import { datePart, displayLabel, elementDatePart, segmentPart } from "./question";
 import { websites, type RuleContext } from "./rules";
 import { isVisible, scanFields, type Field } from "./scan";
@@ -307,7 +307,8 @@ function addButton(section: keyof typeof ADD_BUTTON): HTMLElement | null {
  * Works in passes, because one answer can reveal or reload other fields
  * (Country -> Province, "Social Media" -> "Which one?").
  */
-export async function fillPage(ctx: RuleContext, hl: Highlighter): Promise<FillReport> {
+export async function fillPage(context: RuleContext, hl: Highlighter): Promise<FillReport> {
+  const ctx = { ...context, profile: withoutBlankEntries(context.profile) };
   hl.clear();
   /** What we did to each field, so later passes don't mistake our values for existing ones. */
   const done = new Map<string, Outcome>();

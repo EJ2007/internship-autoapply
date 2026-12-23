@@ -1,0 +1,179 @@
+{
+  "_note": "Blank profile. Import it on the settings page and fill in what you want answered. Anything left blank is left for you on the form.",
+  "personal": {
+    "prefix": {
+      "value": null,
+      "aliases": []
+    },
+    "firstName": null,
+    "lastName": null,
+    "preferredName": null,
+    "pronouns": null,
+    "email": null,
+    "phone": null,
+    "phoneCountryCode": null,
+    "phoneType": null
+  },
+  "address": {
+    "_note": "Write the country and province in full. Aliases are other spellings a site may use, e.g. QC for Quebec.",
+    "street": null,
+    "unit": null,
+    "city": {
+      "value": null,
+      "aliases": []
+    },
+    "province": {
+      "value": null,
+      "aliases": []
+    },
+    "postalCode": null,
+    "country": {
+      "value": null,
+      "aliases": []
+    },
+    "currentMetroArea": null
+  },
+  "links": {
+    "_note": "Full links, starting with https://",
+    "linkedin": null,
+    "github": null,
+    "portfolio": {
+      "value": null
+    }
+  },
+  "education": [
+    {
+      "_note": "Your main school. Dates: YYYY-MM (2029-05). Search is what gets typed into a search box; blank = the value itself. Leave Optional unticked. Tick Coop if you're in a co-op program: unticked answers No.",
+      "school": {
+        "value": null,
+        "search": null,
+        "aliases": []
+      },
+      "optional": false,
+      "degree": {
+        "value": null,
+        "search": null,
+        "aliases": []
+      },
+      "program": {
+        "value": null,
+        "search": null,
+        "aliases": [],
+        "fallbacks": []
+      },
+      "coop": false,
+      "coopWorkTermRequired": false,
+      "startDate": null,
+      "endDate": null,
+      "currentYearOfStudy": {
+        "value": null,
+        "aliases": []
+      },
+      "gpa": null,
+      "gpaScale": null,
+      "coursework": [],
+      "activities": []
+    }
+  ],
+  "coopAdvisor": {
+    "name": null,
+    "email": null
+  },
+  "experience": [
+    {
+      "_note": "Most recent job first. Dates: YYYY-MM. If you still work there, tick Current. No jobs yet? Leave this blank.",
+      "title": null,
+      "company": null,
+      "location": null,
+      "startDate": null,
+      "endDate": null,
+      "current": false,
+      "description": null
+    }
+  ],
+  "skills": {
+    "programmingLanguages": [],
+    "frameworks": [],
+    "tools": [],
+    "engineering": []
+  },
+  "spokenLanguages": [
+    {
+      "_note": "One entry per spoken language. Fluent answers \"I am fluent in this language\"; unticked answers No.",
+      "language": null,
+      "fluent": false,
+      "overall": null,
+      "speaking": null,
+      "reading": null,
+      "writing": null
+    }
+  ],
+  "awards": [],
+  "workAuthorization": {
+    "_note": "Status, e.g. Canadian citizen, Permanent resident, Study permit. Answer the rest with Yes or No.",
+    "citizenship": null,
+    "status": null,
+    "permitExpiry": null,
+    "authorizedCanada": null,
+    "canadianCitizenOrPR": null,
+    "requiresSponsorship": null,
+    "authorizedUS": null
+  },
+  "availability": {
+    "_note": "Dates: YYYY-MM-DD (2027-05-04). Term length in months. Willing to relocate: Yes or No.",
+    "targetTerm": null,
+    "startDate": null,
+    "endDate": null,
+    "endDateFlexible": null,
+    "termLengthMonths": {
+      "preferred": null
+    },
+    "workMode": null,
+    "willingToRelocate": null,
+    "preferredLocations": null
+  },
+  "compensation": {
+    "expectedHourly": null,
+    "expectedYearly": null,
+    "currency": null,
+    "_note": "Fill hourly only. Yearly salary fields are left blank for the user."
+  },
+  "eeo": {
+    "_note": "Optional self-identification questions. Leave blank to answer them yourself, or write \"Prefer not to say\".",
+    "gender": {
+      "value": null,
+      "aliases": []
+    },
+    "genderIdentity": null,
+    "lgbtq": null,
+    "ethnicity": {
+      "value": null,
+      "aliases": []
+    },
+    "hispanicOrLatino": null,
+    "visibleMinority": null,
+    "indigenous": null,
+    "disability": null,
+    "veteran": {
+      "value": null,
+      "aliases": []
+    }
+  },
+  "misc": {
+    "_note": "Answer with Yes or No (age as a number).",
+    "over18": null,
+    "age": null,
+    "driversLicense": null,
+    "previouslyWorkedHere": null,
+    "hearAboutUs": {
+      "value": "ASK_PER_APPLICATION",
+      "options": [
+        "LinkedIn",
+        "Indeed",
+        "Jobright",
+        "Other"
+      ],
+      "_note": "Chosen on the panel per application; Other = leave blank."
+    }
+  }
+}

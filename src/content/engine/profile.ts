@@ -43,3 +43,16 @@ export function variants(profile: Profile, path: string): string[] {
   const s = str(profile, path);
   return s ? [s] : [];
 }
+
+/** What a list entry can't do without: with none of these it's an unfilled one from the blank profile. */
+const ENTRY_NAMES = { education: ["school"], experience: ["title", "company"], spokenLanguages: ["language"] };
+
+/** The profile minus unfilled schools, jobs and languages, so no empty entry is added to a form. */
+export function withoutBlankEntries(profile: Profile): Profile {
+  const out = { ...profile };
+  for (const [section, names] of Object.entries(ENTRY_NAMES)) {
+    const list = out[section];
+    if (Array.isArray(list)) out[section] = list.filter((_, i) => names.some((n) => str(profile, `${section}.${i}.${n}`)?.trim()));
+  }
+  return out;
+}

@@ -64,21 +64,9 @@ site adapters are added later only for sites that repeatedly break (likely Workd
 ## "How did you hear about us?" selector
 
 The floating panel has a small **Found via** selector next to the Fill button:
-LinkedIn / Indeed / Jobright / Other (defaults to the last choice). It applies for
-the whole fill session. The engine fuzzy-matches the choice to the site's options
-(e.g. "LinkedIn" → "Social Media – LinkedIn"); **Other** leaves the field blank and
-red for the user.
-
-## Multi-page applications (fill session, planned)
-
-- Clicking **Fill** starts a session for the current tab + site.
-- While active, each new step is auto-filled once its fields settle — both full
-  navigations (state kept in `chrome.storage.session`) and SPA step changes
-  (URL change / MutationObserver).
-- Never overwrites a non-empty field (user-typed or site-prefilled); going Back
-  does not undo edits; review/summary pages with no inputs are left alone.
-- Report panel updates per page.
-- Session ends on submit, leaving the site, closing the tab, or clicking **Stop**.
+LinkedIn / Indeed / Jobright / Other (defaults to the last choice). The
+engine fuzzy-matches the choice to the site's options (e.g. "LinkedIn" → "Social
+Media – LinkedIn"); **Other** leaves the field blank and red for the user.
 
 ## Profile
 
@@ -125,8 +113,7 @@ Fields that need searching store a search term and accepted variants, e.g.
 5. Report panel ("Filled X of Y")
 6. Work experience sections
 7. Saved answers (extra feature)
-8. Multi-page fill session
-9. Test on real application URLs; add site adapters where needed
+8. Test on real application URLs; add site adapters where needed
 
 ## Out of scope (for now)
 

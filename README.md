@@ -4,12 +4,13 @@ A Chrome extension that fills out job application forms in one click, using a
 profile that is stored **only in your browser**. You stay in control: watch it
 fill, fix anything it missed, upload your résumé, and press Submit yourself.
 
-> **Status:** early development. Single-page filling works, including work
-> experience and optional saved answers; multi-page filling is planned
-> (see [Roadmap](#roadmap)).
+> **Status:** early development. Filling works one page at a time, including
+> work experience and optional saved answers (see [Roadmap](#roadmap)).
 
 ## Features
 
+- **Fills whole sections.** Education, work experience, languages, skills and
+  links, clicking "Add" for each entry you have.
 - **Not tied to one job portal.** A generic rules engine reads each field's label
   and matches it to your profile. Sites with unusual forms may still need fixes.
 - **Handles real-world form controls.** Text boxes, dropdowns, radio buttons,
@@ -28,9 +29,32 @@ fill, fix anything it missed, upload your résumé, and press Submit yourself.
 Curious what it recognizes? [docs/KEYWORDS.md](docs/KEYWORDS.md) lists every
 phrase, generated from the rules.
 
-## Getting started
+## Install
 
-Requires Node.js 20+ and Google Chrome.
+Pick one. Both give you the same extension.
+
+| | For | You need |
+|---|---|---|
+| [**Option A: download**](#option-a-download-it) | using it | Google Chrome |
+| [**Option B: build from source**](#option-b-build-it-from-source) | reading or changing the code | Chrome, Git, Node.js |
+
+### Option A: download it
+
+1. Download [**internship-autoapply.zip**](https://github.com/EJ2007/internship-autoapply/releases/latest/download/internship-autoapply.zip)
+   and unzip it somewhere permanent. Chrome runs the extension from that
+   folder, so don't move or delete it afterwards.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select the `extension` folder inside
+   `internship-autoapply`.
+4. The settings page opens. Continue with [Add your info](#add-your-info).
+
+To update, download the new zip, replace the files in your `extension` folder,
+and click ↻ on the extension's card in `chrome://extensions`. Don't click
+**Remove**: that deletes your profile.
+
+### Option B: build it from source
+
+Requires [Node.js](https://nodejs.org) 20.19+ or 22.12+.
 
 ```sh
 git clone https://github.com/EJ2007/internship-autoapply.git
@@ -39,24 +63,47 @@ npm install
 npm run build
 ```
 
-Then load it into Chrome:
+Then follow steps 2 to 4 above, selecting the `dist/` folder instead.
 
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and select the `dist/` folder.
-3. The settings page opens. Click **Import JSON** and choose
-   `examples/sample-profile.json` to try it with a fictional person,
-   or your own profile (see below).
-4. Pin the extension (puzzle icon → pin).
+To try it on a practice form, run `npm run demo`. To update, run `git pull`,
+`npm install` and `npm run build`, then click ↻ on the extension's card.
 
-## Using your own profile
+## Add your info
 
-1. Copy `examples/sample-profile.json` to `personal/profile.json`.
-2. Replace the sample details with yours (or import the sample and edit it on
-   the settings page, then **Export JSON**).
-3. Import it on the settings page.
+1. On the settings page, click **Import JSON** and choose `blank-profile.json`
+   (in the zip, or in `examples/`).
+2. Fill in your details and click **Save**. Anything you leave blank is left for
+   you to answer on the form.
+3. Click **Export JSON** to keep a backup.
 
-The `personal/` folder is git-ignored, so your profile, résumé and other
-personal files never get committed.
+To look around first, import `sample-profile.json`, a fictional person. Import
+your own profile before applying anywhere: it replaces the sample completely.
+
+## Use it
+
+1. Open a job application page. If it was open before you installed, refresh it.
+2. Click **Fill this page** on the floating panel. No panel? Click the
+   extension's toolbar icon (pin it from the puzzle menu).
+3. Check every answer, fix what's yellow or red, upload your résumé, and submit
+   yourself. On multi-page applications, click **Fill this page** on each page.
+
+### Good to know
+
+- **Made for internships in Canada.** Work permit, co-op and Quebec diploma (DEC)
+  questions follow Canadian wording. Questions about other countries are mostly
+  left for you.
+- **Tested most on Workday.** Other sites vary, and forms embedded inside another
+  page (iframes) aren't supported yet.
+- **Not filled:** file uploads, essay questions and "I agree" boxes.
+- **Permissions:** Chrome says it can read and change data on all websites. It
+  needs that because application forms can be on any site. It sends nothing
+  anywhere.
+
+## Editing the profile file
+
+You can also edit the JSON in a text editor and import it. If you cloned the repo,
+keep it at `personal/profile.json`: that folder is git-ignored, so your profile and
+résumé never get committed.
 
 Profile fields that appear in searchable dropdowns can store a search term and
 accepted spellings:
@@ -77,10 +124,12 @@ highlighted yellow so you can check them.
 
 ```sh
 npm run build       # type-check + build into dist/
-npm run watch       # rebuild on save
+npm run watch       # rebuild on save (macOS / Linux)
 npm run typecheck   # types only
 npm test            # end-to-end test (needs a build first)
+npm run demo        # open a practice form in your browser
 npm run keywords    # regenerate docs/KEYWORDS.md after changing rules
+npm run package     # build the zip for a release (macOS / Linux)
 ```
 
 ### Testing
@@ -103,12 +152,15 @@ refresh any open application tabs.
 ```
 ├── docs/
 │   ├── DESIGN.md            design decisions and fill pipeline
-│   └── KEYWORDS.md          every phrase it recognizes (generated)
+│   ├── KEYWORDS.md          every phrase it recognizes (generated)
+│   └── HOW-TO-INSTALL.txt   instructions included in the zip
 ├── examples/
+│   ├── blank-profile.json   empty profile to fill in
 │   └── sample-profile.json  fictional profile for testing and demos
-├── personal/                your own data (git-ignored)
+├── personal/                your own data (git-ignored; create it yourself)
 ├── scripts/
-│   └── keywords.mjs         writes docs/KEYWORDS.md from the rules
+│   ├── keywords.mjs         writes docs/KEYWORDS.md from the rules
+│   └── package.mjs          packs the zip for a release
 ├── public/
 │   └── manifest.json        Chrome extension manifest (MV3)
 ├── src/
@@ -116,10 +168,14 @@ refresh any open application tabs.
 │   ├── content/             runs on web pages
 │   │   ├── content.ts       entry point; shows the panel on form pages
 │   │   ├── panel.ts         floating panel (shadow DOM)
+│   │   ├── savePrompt.ts    "save this answer?" card
 │   │   └── engine/          the fill engine
 │   │       ├── scan.ts      find visible, fillable fields
 │   │       ├── question.ts  work out what each field is asking
 │   │       ├── rules.ts     question → profile answer rules
+│   │       ├── people.ts    questions about someone else (left for you)
+│   │       ├── experience.ts  which job goes in which block
+│   │       ├── learn.ts     saved answers
 │   │       ├── match.ts     section detection + rule matching
 │   │       ├── profile.ts   read answers and spellings from the profile
 │   │       ├── choose.ts    pick the matching option in a list
@@ -129,7 +185,7 @@ refresh any open application tabs.
 │   │       ├── highlight.ts green/yellow/red overlays
 │   │       └── index.ts     runs a fill, builds the report
 │   ├── options/             settings page: profile editor, saved answers
-│   └── shared/              storage + types used everywhere
+│   └── shared/              storage, types and language levels
 ├── test/
 │   ├── e2e.mjs              end-to-end test
 │   ├── probe.mjs            try the extension on a real URL
@@ -147,7 +203,6 @@ refresh any open application tabs.
 - [x] "Filled X of Y" report panel
 - [x] Work experience sections
 - [x] Saved answers (optional): asks before saving, reuses them by keywords
-- [ ] Multi-page fill sessions
 - [ ] Testing on real application sites and site-specific fixes
 
 ## Inspiration
