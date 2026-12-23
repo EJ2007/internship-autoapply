@@ -1,3 +1,5 @@
+import type { Logic } from "./logic";
+
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 export type JsonObject = { [key: string]: Json };
 
@@ -10,13 +12,11 @@ export type Profile = JsonObject;
 
 /**
  * An answer the user chose to save (optional "saved answers" feature).
- * It's reused for any later question containing all of its keywords.
+ * It's reused for any later question that fits its keywords (see logic.ts).
  */
-export interface LearnedAnswer {
-  /** Normalized question text where it was saved. */
+export interface LearnedAnswer extends Logic {
+  /** Normalized question text where it was saved ("" for a rule written on the settings page). */
   question: string;
-  /** Normalized words or phrases; a question must contain every one. Older entries may lack them. */
-  keywords?: string[];
   /** Question text exactly as it appeared on the first site. */
   originalQuestion: string;
   answer: string;

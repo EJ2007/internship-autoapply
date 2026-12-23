@@ -54,11 +54,15 @@ site adapters are added later only for sites that repeatedly break (likely Workd
 6. **Saved answers (extra feature, on/off in settings)** — after the user answers a
    red / yellow field, a card asks "Save your answer for next time?" (Yes / No).
    Yes shows keywords suggested from the question (filler words removed) to edit,
-   then Save. Later questions containing all the keywords get the answer, marked
-   yellow; saved answers only fill what the rules couldn't answer or only guessed.
+   then Save. Two boxes decide which later questions get the answer: "Must
+   include" (comma = AND, "or" = OR) and "Must not include" (NOT). Word endings
+   are ignored here, but not in the built-in rules. Answers can also be written on
+   the settings page.
+   Order for each field: a sure built-in answer; else a matching saved answer
+   (always yellow); else the built-in guess (yellow); else left for the user (red).
    Never offered: essays, "How did you hear", salary, preferred location, GPA,
    per-school / per-job fields, signatures, dates of signing, agreements.
-   Code: `engine/learn.ts`, `savePrompt.ts` and one block in `content.ts`; with the
+   Code: `shared/logic.ts`, `engine/learn.ts`, `savePrompt.ts` and one block in `content.ts`; with the
    switch off (or that code removed) filling is unchanged.
 
 ## "How did you hear about us?" selector
@@ -79,7 +83,7 @@ user's résumé plus a Q&A session.
 - Work authorization, sponsorship, relocation, availability / start date, term length
 - Links: LinkedIn, GitHub, portfolio
 - Optional EEO / demographic answers (incl. "prefer not to say" defaults)
-- Saved answers list (edit keywords / delete)
+- Saved answers (add / edit keywords and answer / delete)
 
 **Education entries** are listed most-important first. The first entry is always
 filled (and is the one used when a form has room for only one school). Entries

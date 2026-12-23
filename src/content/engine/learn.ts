@@ -1,3 +1,4 @@
+import { matchScore } from "../../shared/logic";
 import type { LearnedAnswer } from "../../shared/types";
 import { comboValue } from "./combobox";
 import { choicesOf, isPlaceholder } from "./choose";
@@ -62,29 +63,16 @@ export function suggestKeywords(question: string): string[] {
   return [...new Set(normalize(question).split(" ").filter((w) => w.length > 1 && !STOPWORDS.has(w)))];
 }
 
-/** "valid passport, travel" -> ["valid passport", "travel"] */
-export function parseKeywords(text: string): string[] {
-  return [...new Set(text.split(/[,;\n]/).map(normalize).filter(Boolean))];
-}
-
-const hasPhrase = (text: string, phrase: string) => ` ${text} `.includes(` ${phrase} `);
-const keywordsOf = (a: LearnedAnswer) => (a.keywords?.length ? a.keywords : [a.question]);
-
 /**
- * The saved answer for a question: the entry whose keywords all appear in it.
- * When several fit, the most specific wins; a tie between different answers means none.
+ * The saved answer for a question. When several fit, the most specific wins;
+ * a tie between different answers means none.
  */
 export function findSaved(list: LearnedAnswer[], question: string): LearnedAnswer | null {
-  const q = normalize(question);
   const fits = list
-    .filter((a) => keywordsOf(a).every((k) => hasPhrase(q, k)))
-    .map((a) => ({ a, score: keywordsOf(a).join(" ").length }))
+    .map((a) => ({ a, score: matchScore(a, question) }))
+    .filter((x) => x.score > 0)
     .sort((x, y) => y.score - x.score);
   if (!fits.length) return null;
   if (fits[1] && fits[1].score === fits[0].score && fits[1].a.answer !== fits[0].a.answer) return null;
   return fits[0].a;
-}
-
-export function describeKeywords(a: LearnedAnswer): string {
-  return keywordsOf(a).join(", ");
 }

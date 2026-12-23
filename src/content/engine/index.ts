@@ -1,7 +1,8 @@
 import { comboOffers, comboValue, fillCombobox, fillTags } from "./combobox";
 import { choicesOf, chooseOption, isPlaceholder } from "./choose";
 import { OTHER_JOB, planJobs } from "./experience";
-import { answerOf, describeKeywords, findSaved, isLearnable, learnKey, LEARNED_RULE, SEPARATOR } from "./learn";
+import { describeLogic } from "../../shared/logic";
+import { answerOf, findSaved, isLearnable, learnKey, LEARNED_RULE, SEPARATOR } from "./learn";
 import { fillAndCheck, fillDateParts, formatDate, formatNumber, segmentValues, shownValue } from "./fill";
 import type { Highlighter } from "./highlight";
 import { headingOf, matchField, sectionOf, type Match } from "./match";
@@ -391,7 +392,7 @@ export async function fillPage(context: RuleContext, hl: Highlighter): Promise<F
       const unsure = "unmatched" in m || "needsUser" in m.answer || m.strength === "weak" || ("value" in m.answer && !!m.answer.unsure);
       const saved = ctx.learned && key && unsure && isLearnable(field, "unmatched" in m ? undefined : m.rule.id, false) ? findSaved(ctx.learned, key) : null;
       if (saved && key) {
-        const reason = `Your saved answer (${describeKeywords(saved)}), please check`;
+        const reason = `Your saved answer for ${describeLogic(saved)}: please check`;
         m = { rule: LEARNED_RULE, answer: { value: saved.answer, strict: true, unsure: reason }, strength: "strong", question: key };
       }
       const match = "unmatched" in m || job === OTHER_JOB ? null : m;

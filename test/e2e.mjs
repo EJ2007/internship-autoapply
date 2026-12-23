@@ -419,11 +419,20 @@ try {
     await press(".yes");
     const kw = await (await inCard("#kw"))[0].call("function(){return this.value}");
     assert.equal(kw, "hold, valid, passport");
-    await (await inCard("#kw"))[0].call("function(){this.value='passport'}");
+    const edit = async (sel, value) => (await inCard(sel))[0].call(`function(){this.value=${JSON.stringify(value)};this.dispatchEvent(new Event("input"))}`);
+    const matches = async () => (await inCard(".logic"))[0].text;
+    assert.equal(await matches(), "✓ Matches: hold AND valid AND passport");
+    await edit("#kw", "own or hold, passport");
+    await edit("#not", "expired");
+    assert.equal(await matches(), "✓ Matches: (own OR hold) AND passport, NOT expired");
+    await edit("#kw", "visa");
+    assert.equal(await matches(), "Doesn't match this question: visa, NOT expired");
+    await edit("#kw", "passport");
+    await edit("#not", "");
     await press(".save");
     await page.waitForTimeout(1200);
     const [a] = await stored();
-    assert.deepEqual([a.keywords, a.answer], [["passport"], "Yes"]);
+    assert.deepEqual([a.include, a.exclude, a.answer], [[["passport"]], [], "Yes"]);
   });
   await answerThen(() => page.selectOption("#team", "Platform"));
   await saveWith();
@@ -459,6 +468,44 @@ try {
     assert.equal(await radio("pp"), null);
     assert.equal(rL3.learnedUsed, 0);
     assert.equal(await cardText(), "");
+  });
+  // ---------- saved answers: AND / OR / NOT ----------
+  await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "LinkedIn", savedAnswers: true },
+    learnedAnswers: [{ question: "your public profile", keywords: ["public profile"], originalQuestion: "Your public profile", answer: "from before 0.3.0", source: "example.com", updatedAt: 1 }] }));
+  const rulesPage = await context.newPage();
+  await rulesPage.goto(`chrome-extension://${new URL(worker.url()).host}/options/index.html`);
+  const addRule = async (include, exclude, answer) => {
+    await rulesPage.click("#add-answer");
+    const card = rulesPage.locator(".answer").last();
+    for (const [i, text] of [include, exclude, answer].entries()) await card.locator("input").nth(i).fill(text);
+    const line = await card.locator(".logic").textContent();
+    await card.locator("input").last().blur();
+    return line;
+  };
+  await check("saved answers: rules written on the settings page, with what they mean shown", async () => {
+    assert.equal(await addRule("serve or service, military", "family, spouse", "Yes"), "✓ Matches: (serve OR service) AND military, NOT family, NOT spouse");
+    assert.equal(await addRule("first name", "", "Wrong"), "✓ Matches: first name");
+    assert.match(await addRule("half done", "", ""), /^Not saved yet: add an answer$/);
+    await rulesPage.waitForTimeout(200);
+    assert.deepEqual((await stored()).map((a) => [a.include, a.exclude, a.answer]), [
+      [[["public profile"]], [], "from before 0.3.0"],
+      [[["serve", "service"], ["military"]], ["family", "spouse"], "Yes"],
+      [[["first name"]], [], "Wrong"],
+    ]);
+  });
+  await rulesPage.close();
+  await page.goto(`${base}/logic.html`);
+  const rLogic = await fill();
+  await check("saved answers: AND, OR, NOT and word endings", async () => {
+    assert.deepEqual([await val("served"), await val("service")], ["Yes", "Yes"]);
+    assert.deepEqual([await val("family"), await val("customers")], ["", ""], "NOT family; no military");
+    assert.equal(item(rLogic, "Have you ever served")?.status, "uncertain", "always yellow");
+  });
+  await check("saved answers: a sure built-in answer comes first, a built-in guess doesn't", async () => {
+    assert.equal(await val("first"), "Jordan");
+    assert.equal(await val("guess"), "from before 0.3.0");
+    assert.equal(await val("guess2"), profile.links.github, "no saved answer: the guess stays");
+    assert.equal(item(rLogic, "Your online handle")?.status, "uncertain");
   });
   await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "LinkedIn", savedAnswers: true }, learnedAnswers: [] }));
 

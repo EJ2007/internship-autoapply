@@ -1,7 +1,8 @@
 import { getLearnedAnswers, getProfile, getSettings, saveLearnedAnswers, saveSettings } from "../shared/storage";
 import type { Message } from "../shared/types";
 import { fillPage, type FillReport, type Learnable } from "./engine";
-import { answerOf, findSaved, parseKeywords, suggestKeywords } from "./engine/learn";
+import { describeLogic } from "../shared/logic";
+import { answerOf, findSaved, suggestKeywords } from "./engine/learn";
 import { clearStop, FillStopped, stopFill } from "./engine/stop";
 import { SavePrompt } from "./savePrompt";
 import { Highlighter } from "./engine/highlight";
@@ -40,20 +41,18 @@ async function main() {
     asked.set(w, answer);
     const existing = findSaved(await getLearnedAnswers(), w.key);
     prompt.show(
-      { label: w.label, answer, keywords: existing?.keywords ?? suggestKeywords(w.key), updating: !!existing },
+      { label: w.label, answer, question: w.key, include: existing?.include ?? suggestKeywords(w.key).map((k) => [k]), exclude: existing?.exclude ?? [], updating: !!existing },
       queue.length,
       {
         onNo: () => void showNext(),
-        onSave: async (text) => {
-          const keywords = parseKeywords(text);
+        onSave: async (logic) => {
           const latest = answerOf(w.field) || answer;
           asked.set(w, latest);
           const list = await getLearnedAnswers();
-          const entry = { question: w.key, keywords, originalQuestion: w.label, answer: latest, source: location.hostname, updatedAt: Date.now() };
+          const entry = { question: w.key, ...logic, originalQuestion: w.label, answer: latest, source: location.hostname, updatedAt: Date.now() };
           // Replace the entry being updated, or one with the same keywords.
-          const id = (a: { question: string; keywords?: string[] }) => (a.keywords?.length ? a.keywords : [a.question]).join(",");
-          let i = existing ? list.findIndex((a) => id(a) === id(existing)) : -1;
-          if (i < 0) i = list.findIndex((a) => id(a) === keywords.join(","));
+          let i = existing ? list.findIndex((a) => describeLogic(a) === describeLogic(existing)) : -1;
+          if (i < 0) i = list.findIndex((a) => describeLogic(a) === describeLogic(logic));
           if (i >= 0) list[i] = entry;
           else list.push(entry);
           await saveLearnedAnswers(list);

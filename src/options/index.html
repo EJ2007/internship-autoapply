@@ -35,9 +35,12 @@
       <section>
         <h2>Saved answers <span class="tag">extra</span></h2>
         <label class="switch"><input type="checkbox" id="saved-toggle" /> Offer to save answers I give, and reuse saved ones</label>
-        <p class="hint">After you answer a question the extension couldn't, it asks whether to save it and which keywords to use.
-          Later questions containing all the keywords get that answer, marked yellow for you to check.</p>
+        <p class="hint">Used when the built-in rules can't answer a question. You're asked to save an answer after filling in a box
+          yourself, or you can add one here. These are always marked yellow for you to check.</p>
+        <p class="hint"><b>Must include:</b> a comma means both must appear, “or” means either one is fine. Word endings don't matter
+          (“serve” also finds “served”). <b>Must not include:</b> any of these words skips the question.</p>
         <div id="learned"></div>
+        <button id="add-answer">Add a saved answer</button>
       </section>
     </main>
 

@@ -25,6 +25,9 @@ Free · about 40 KB · [How to install](#option-a-download-it) · [Build from so
   red = needs you. Nothing is added to what gets submitted.
 - **Doesn't guess.** Unclear questions are left for you, existing answers are never
   overwritten, and "I agree" boxes are never ticked.
+- **Your own answers.** Save an answer once and it's reused for similar questions.
+  You choose the keywords: `serve or service, military` but not `family`. Always
+  marked yellow for you to check.
 - **Stop button.** Appears while it's filling. Stop any time and carry on by hand,
   or click **Fill this page** again.
 - **"Found via" picker.** Choose LinkedIn / Indeed / Jobright / Other once per
@@ -194,7 +197,7 @@ refresh any open application tabs.
 │   │       ├── highlight.ts green/yellow/red overlays
 │   │       └── index.ts     runs a fill, builds the report
 │   ├── options/             settings page: profile editor, saved answers
-│   └── shared/              storage, types and language levels
+│   └── shared/              storage, types, language levels, saved-answer keywords
 ├── test/
 │   ├── e2e.mjs              end-to-end test
 │   ├── probe.mjs            try the extension on a real URL
@@ -211,7 +214,7 @@ refresh any open application tabs.
 - [x] Custom & searchable dropdowns
 - [x] "Filled X of Y" report panel
 - [x] Work experience sections
-- [x] Saved answers (optional): asks before saving, reuses them by keywords
+- [x] Saved answers (optional): asks before saving, reuses them by keywords (AND / OR / NOT)
 - [ ] Testing on real application sites and site-specific fixes
 
 ## Inspiration

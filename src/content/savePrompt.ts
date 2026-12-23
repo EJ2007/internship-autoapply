@@ -1,18 +1,21 @@
+import { describeLogic, excludeText, includeText, matchScore, parseExclude, parseInclude, type Logic } from "../shared/logic";
+
 /**
  * Extra feature: the "Save your answer for next time?" card.
  * Shown on the right side of the page, in its own closed shadow root.
  * Step 1 asks Yes / No; Yes shows editable keywords and a Save button.
  */
-export interface SaveRequest {
+export interface SaveRequest extends Logic {
   label: string;
   answer: string;
-  keywords: string[];
+  /** The question as the matcher sees it, to check the keywords against. */
+  question: string;
   /** Updating an answer saved earlier rather than adding one. */
   updating: boolean;
 }
 
 export interface SaveCallbacks {
-  onSave: (keywords: string) => void;
+  onSave: (logic: Logic) => void;
   onNo: () => void;
 }
 
@@ -33,6 +36,8 @@ button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
 label { display: block; font-weight: 600; margin-bottom: 4px; }
 input { box-sizing: border-box; width: 100%; font: inherit; padding: 5px 8px; border: 1px solid #d4d4d8; border-radius: 6px; margin-bottom: 4px; }
 .hint { font-size: 12px; color: #6b6b70; margin-bottom: 10px; }
+.logic { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #15803d; overflow-wrap: anywhere; }
+.logic.warn { color: #b45309; }
 .more { font-size: 12px; color: #6b6b70; margin-top: 8px; }
 .done { color: #15803d; font-weight: 600; }
 [hidden] { display: none !important; }
@@ -64,9 +69,13 @@ export class SavePrompt {
           <div class="row"><button class="primary yes">Yes</button><button class="no">No</button></div>
         </div>
         <div class="keys" hidden>
-          <label for="kw">Keywords</label>
-          <input id="kw" />
-          <div class="hint">Used for future questions that contain all of these. Separate with commas; fewer keywords match more questions.</div>
+          <label for="kw">Must include</label>
+          <input id="kw" placeholder="serve or service, military" />
+          <div class="hint">Comma = both must appear. “or” = either one is fine.</div>
+          <label for="not">Must not include</label>
+          <input id="not" placeholder="optional, e.g. family, spouse" />
+          <div class="hint">Skips questions with any of these.</div>
+          <div class="logic" aria-live="polite"></div>
           <div class="row"><button class="primary save">Save</button><button class="cancel">Cancel</button></div>
         </div>
         <div class="more" ${waiting ? "" : "hidden"}>${waiting} more answer${waiting === 1 ? "" : "s"} waiting</div>
@@ -75,7 +84,18 @@ export class SavePrompt {
     $(".q").textContent = req.label;
     $(".a").textContent = `“${req.answer}”`;
     const input = $<HTMLInputElement>("#kw");
-    input.value = req.keywords.join(", ");
+    const not = $<HTMLInputElement>("#not");
+    input.value = includeText(req.include);
+    not.value = excludeText(req.exclude);
+    const logic = (): Logic => ({ include: parseInclude(input.value), exclude: parseExclude(not.value) });
+    const preview = () => {
+      const l = logic();
+      const fits = matchScore(l, req.question) > 0;
+      $(".logic").classList.toggle("warn", !fits);
+      $(".logic").textContent = !l.include.length ? "Add at least one keyword" : `${fits ? "✓ Matches" : "Doesn't match this question"}: ${describeLogic(l)}`;
+    };
+    preview();
+    for (const box of [input, not]) box.addEventListener("input", preview);
 
     $(".yes").addEventListener("click", () => {
       $(".ask").hidden = true;
@@ -89,17 +109,20 @@ export class SavePrompt {
     $(".no").addEventListener("click", no);
     $(".cancel").addEventListener("click", no);
     const save = () => {
-      if (!input.value.trim()) return input.focus();
-      cb.onSave(input.value);
+      const l = logic();
+      if (!l.include.length) return input.focus();
+      cb.onSave(l);
     };
     $(".save").addEventListener("click", save);
-    input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        save();
-      }
-      if (e.key === "Escape") no();
-    });
+    for (const box of [input, not]) {
+      box.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          save();
+        }
+        if (e.key === "Escape") no();
+      });
+    }
     if (!this.open) document.documentElement.appendChild(this.host);
   }
 

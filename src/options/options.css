@@ -66,10 +66,12 @@ input.missing { border-color: #d8a200; }
 .item-actions { display: flex; justify-content: flex-end; }
 .empty { padding: 16px; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); }
 
-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 8px; overflow: hidden; }
-th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-th { color: var(--muted); font-weight: 500; }
+#learned { margin-top: 12px; }
+.answer .row > span { color: var(--muted); }
+.answer-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+.logic { font-size: 12px; font-weight: 600; color: #15803d; overflow-wrap: anywhere; }
+.logic.warn { color: #b45309; }
+@media (prefers-color-scheme: dark) { .logic { color: #4ade80; } .logic.warn { color: #fbbf24; } }
 
 .tag { font-size: 11px; font-weight: 500; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; vertical-align: middle; }
 .switch { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-td input[type="text"] { min-width: 140px; }

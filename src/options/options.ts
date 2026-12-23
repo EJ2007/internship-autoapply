@@ -1,5 +1,6 @@
 import { getLearnedAnswers, getProfile, getSettings, saveLearnedAnswers, saveProfile, saveSettings } from "../shared/storage";
 import { LANGUAGE_LEVEL_LABELS, LANGUAGE_LEVELS, LANGUAGE_SKILLS, migrateProfile, toLanguageLevel } from "../shared/languages";
+import { describeLogic, excludeText, includeText, parseExclude, parseInclude } from "../shared/logic";
 import type { Json, JsonObject, LearnedAnswer, Profile } from "../shared/types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -13,6 +14,7 @@ const els = {
   empty: $("empty"),
   profile: $("profile"),
   learned: $("learned"),
+  addAnswer: $<HTMLButtonElement>("add-answer"),
   savedToggle: $<HTMLInputElement>("saved-toggle"),
 };
 
@@ -199,65 +201,100 @@ function renderProfile() {
   }
 }
 
-// ---------- learned answers ----------
+// ---------- saved answers ----------
 
-async function renderLearned() {
-  const list = await getLearnedAnswers();
-  els.learned.replaceChildren();
-  if (!list.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty";
-    empty.textContent = "No saved answers yet. When you answer a question yourself, the extension offers to save it.";
-    els.learned.appendChild(empty);
-    return;
+/** As stored; a new rule joins once it has keywords and an answer. */
+let answers: LearnedAnswer[] = [];
+
+function renderAnswers() {
+  els.learned.replaceChildren(...answers.map((a) => answerCard(a)));
+  if (answers.length) return;
+  const empty = document.createElement("div");
+  empty.className = "empty";
+  empty.textContent = "No saved answers yet. When you answer a question yourself, the extension offers to save it. You can also add one here.";
+  els.learned.appendChild(empty);
+}
+
+/** One saved answer: two keyword boxes, the answer, and what the keywords mean. Saves as you go. */
+function answerCard(a: LearnedAnswer): HTMLElement {
+  const card = document.createElement("fieldset");
+  card.className = "answer";
+  if (a.originalQuestion) {
+    const from = document.createElement("div");
+    from.className = "note";
+    from.textContent = `Saved from “${a.originalQuestion}” on ${a.source}`;
+    card.appendChild(from);
   }
-  const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>Question</th><th>Keywords (all must appear)</th><th>Answer</th><th>Saved on</th><th></th></tr></thead>";
-  const tbody = document.createElement("tbody");
-  list.forEach((a: LearnedAnswer, i) => {
-    const tr = document.createElement("tr");
-    const cell = (text: string) => {
-      const td = document.createElement("td");
-      td.textContent = text;
-      tr.appendChild(td);
+  const box = (label: string, value: string, placeholder: string) => {
+    const row = document.createElement("label");
+    row.className = "row";
+    const name = document.createElement("span");
+    name.textContent = label;
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = value;
+    input.placeholder = placeholder;
+    row.append(name, input);
+    card.appendChild(row);
+    return input;
+  };
+  const include = box("Must include", includeText(a.include), "serve or service, military");
+  const exclude = box("Must not include", excludeText(a.exclude), "optional, e.g. family, spouse");
+  const answer = box("Answer", a.answer, "Yes");
+  const foot = document.createElement("div");
+  foot.className = "answer-foot";
+  const logic = document.createElement("span");
+  const del = document.createElement("button");
+  del.className = "small danger";
+  del.textContent = "Delete";
+  foot.append(logic, del);
+  card.appendChild(foot);
+
+  const read = () => ({ include: parseInclude(include.value), exclude: parseExclude(exclude.value), answer: answer.value.trim() });
+  const show = () => {
+    const now = read();
+    const missing = !now.include.length ? "a keyword" : !now.answer ? "an answer" : "";
+    logic.className = missing ? "logic warn" : "logic";
+    logic.textContent = missing ? `Not saved yet: add ${missing}` : `✓ Matches: ${describeLogic(now)}`;
+    return missing ? null : now;
+  };
+  show();
+  for (const input of [include, exclude, answer]) {
+    input.oninput = show;
+    input.onchange = async () => {
+      const now = show();
+      if (!now) return;
+      Object.assign(a, now, { updatedAt: Date.now() });
+      if (!answers.includes(a)) answers.push(a);
+      await saveLearnedAnswers(answers);
     };
-    cell(a.originalQuestion);
-    const kwTd = document.createElement("td");
-    const kw = document.createElement("input");
-    kw.type = "text";
-    kw.value = (a.keywords?.length ? a.keywords : [a.question]).join(", ");
-    kw.onchange = async () => {
-      const words = [...new Set(kw.value.split(/[,;]/).map((w) => normalizeKeyword(w)).filter(Boolean))];
-      if (!words.length) return void (kw.value = (a.keywords ?? [a.question]).join(", "));
-      a.keywords = words;
-      kw.value = words.join(", ");
-      await saveLearnedAnswers(list);
-    };
-    kwTd.appendChild(kw);
-    tr.appendChild(kwTd);
-    cell(a.answer);
-    cell(a.source);
-    const td = document.createElement("td");
-    const del = document.createElement("button");
-    del.className = "small danger";
-    del.textContent = "Delete";
-    del.onclick = async () => {
-      list.splice(i, 1);
-      await saveLearnedAnswers(list);
-      renderLearned();
-    };
-    td.appendChild(del);
-    tr.appendChild(td);
-    tbody.appendChild(tr);
-  });
-  table.appendChild(tbody);
-  els.learned.appendChild(table);
+  }
+  del.onclick = async () => {
+    const i = answers.indexOf(a);
+    if (i < 0) return card.remove();
+    answers.splice(i, 1);
+    await saveLearnedAnswers(answers);
+    renderAnswers();
+  };
+  return card;
 }
 
-/** Same normalization the page uses: lowercase, no accents or punctuation. */
-function normalizeKeyword(s: string): string {
-  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-}
+els.addAnswer.onclick = () => {
+  els.learned.querySelector(".empty")?.remove();
+  const card = answerCard({ question: "", originalQuestion: "", include: [], exclude: [], answer: "", source: "", updatedAt: Date.now() });
+  els.learned.appendChild(card);
+  card.querySelector("input")!.focus();
+};
+
+// An answer saved on a job page while this page is open: show it, so saving here doesn't drop it.
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== "local" || !changes.learnedAnswers) return;
+  const latest = await getLearnedAnswers();
+  const key = (list: LearnedAnswer[]) => list.map((a) => `${describeLogic(a)}|${a.answer}`).join("\n");
+  if (key(latest) === key(answers)) return;
+  answers = latest;
+  renderAnswers();
+});
 
 els.savedToggle.onchange = () => void saveSettings({ savedAnswers: els.savedToggle.checked });
 
@@ -323,6 +360,7 @@ window.addEventListener("beforeunload", (e) => {
 (async () => {
   draft = await getProfile();
   renderProfile();
-  renderLearned();
+  answers = await getLearnedAnswers();
+  renderAnswers();
   els.savedToggle.checked = (await getSettings()).savedAnswers;
 })();
