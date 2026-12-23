@@ -4,6 +4,10 @@ A Chrome extension that fills out job application forms in one click, using a
 profile that is stored **only in your browser**. You stay in control: watch it
 fill, fix anything it missed, upload your résumé, and press Submit yourself.
 
+[![Download for Chrome](docs/download-button.svg)](https://github.com/EJ2007/internship-autoapply/releases/latest/download/internship-autoapply.zip)
+
+Free · about 40 KB · [How to install](#option-a-download-it) · [Build from source](#option-b-build-it-from-source)
+
 > **Status:** early development. Filling works one page at a time, including
 > work experience and optional saved answers (see [Roadmap](#roadmap)).
 
@@ -153,7 +157,8 @@ refresh any open application tabs.
 ├── docs/
 │   ├── DESIGN.md            design decisions and fill pipeline
 │   ├── KEYWORDS.md          every phrase it recognizes (generated)
-│   └── HOW-TO-INSTALL.txt   instructions included in the zip
+│   ├── HOW-TO-INSTALL.txt   instructions included in the zip
+│   └── download-button.svg  button at the top of this page
 ├── examples/
 │   ├── blank-profile.json   empty profile to fill in
 │   └── sample-profile.json  fictional profile for testing and demos
