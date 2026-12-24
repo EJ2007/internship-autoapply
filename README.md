@@ -24,7 +24,7 @@ Free · about 40 KB · [How to install](#option-a-download-it) · [Build from so
 - **Color highlights only you can see.** Green = filled, yellow = unsure,
   red = needs you. Nothing is added to what gets submitted.
 - **Doesn't guess.** Unclear questions are left for you, existing answers are never
-  overwritten, and "I agree" boxes are never ticked.
+  overwritten, and signatures and agreements are never filled.
 - **Your own answers.** Save an answer once and it's reused for similar questions.
   You choose the keywords: `serve or service, military` but not `family`. Always
   marked yellow for you to check.
@@ -59,7 +59,7 @@ Pick one. Both give you the same extension.
 
 To update, download the new zip, replace the files in your `extension` folder,
 and click ↻ on the extension's card in `chrome://extensions`. Don't click
-**Remove**: that deletes your profile.
+**Remove**: that deletes your profile and saved answers.
 
 ### Option B: build it from source
 
@@ -102,12 +102,34 @@ your own profile before applying anywhere: it replaces the sample completely.
 - **Made for internships in Canada.** Work permit, co-op and Quebec diploma (DEC)
   questions follow Canadian wording. Questions about other countries are mostly
   left for you.
-- **Tested most on Workday.** Other sites vary, and forms embedded inside another
-  page (iframes) aren't supported yet.
-- **Not filled:** file uploads, essay questions and "I agree" boxes.
+- **Tested most on Workday.** Other sites vary.
 - **Permissions:** Chrome says it can read and change data on all websites. It
   needs that because application forms can be on any site. It sends nothing
   anywhere.
+
+## Where autofill doesn't work
+
+**It can't fill these yet:**
+
+- **Forms embedded inside another page (iframes).** Some companies show the
+  application form in a frame on their own careers page. The extension only sees
+  the outer page, so the panel usually doesn't appear and nothing in the form is
+  filled. If the site lets you open the form in its own tab, it should work there.
+- **Lists where you can pick several options at once.** Some of these are left for
+  you to choose.
+- **Boxes with no clear label.** If it can't tell what a box is asking, it guesses
+  (yellow) or leaves it for you (red).
+
+**It leaves these to you on purpose:**
+
+- **Signatures**, including "type your full name to sign".
+- **Agreements and consent**, such as terms, privacy, code of ethics, background
+  checks, and questions like "Do you certify that…". Read these and answer them
+  yourself.
+- **File uploads**, such as your résumé, cover letter and transcript.
+- **Essay questions**, such as "Why do you want to work here?"
+- **Passwords and CAPTCHAs.**
+- **Submitting.** It never presses Submit.
 
 ## Editing the profile file
 
@@ -187,6 +209,7 @@ refresh any open application tabs.
 │   │       ├── people.ts    questions about someone else (left for you)
 │   │       ├── experience.ts  which job goes in which block
 │   │       ├── learn.ts     saved answers
+│   │       ├── agreement.ts signatures and agreements (left for you)
 │   │       ├── match.ts     section detection + rule matching
 │   │       ├── profile.ts   read answers and spellings from the profile
 │   │       ├── choose.ts    pick the matching option in a list

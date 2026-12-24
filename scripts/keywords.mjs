@@ -14,7 +14,7 @@ const CHECK = process.argv.includes("--check");
 
 // ---- load the engine's patterns (bundled to plain JS in a temp folder) ----
 const tmp = await mkdtemp(join(tmpdir(), "autoapply-keywords-"));
-const entries = ["rules", "people", "match", "learn", "scan", "choose", "index"];
+const entries = ["rules", "people", "match", "learn", "scan", "choose", "index", "agreement"];
 await build({
   configFile: false,
   logLevel: "silent",
@@ -30,7 +30,7 @@ await build({
   },
 });
 const load = (name) => import(pathToFileURL(join(tmp, `${name}.mjs`)).href);
-const [rules, people, match, learn, scan, choose, engine] = await Promise.all(entries.map(load));
+const [rules, people, match, learn, scan, choose, engine, agreement] = await Promise.all(entries.map(load));
 await rm(tmp, { recursive: true, force: true });
 
 // ---- regex -> readable phrases ----
@@ -174,7 +174,9 @@ md += `## Other word lists
 | Question heading | A heading that is really a question doesn't start a section | ${cell(match.QUESTION_HEADING)} |
 | Someone else's details | With a person word above, these mean "not you" | ${cell(people.DETAIL)} |
 | Fields never filled | Site search, login, captcha… | ${cell(scan.SKIP_PATTERN)} |
-| Agreements | Checkboxes never ticked | ${cell(engine.CONSENT)} |
+| Agreements | Checkboxes never ticked | ${cell(agreement.CONSENT)} |
+| Signatures | Any box with these is left for you | ${cell(agreement.SIGNATURE)} |
+| Agreeing | With these, a name or a Yes / No is left for you | ${cell(agreement.AGREEING)} |
 | "Add education" button | Pressed to add a second school | ${cell(engine.ADD_BUTTON.education)} |
 | "Add job" button | Pressed once per missing job | ${cell(engine.ADD_BUTTON.experience)} |
 | Placeholder options | Dropdown options that mean "nothing chosen" | ${cell(choose.PLACEHOLDER)} |

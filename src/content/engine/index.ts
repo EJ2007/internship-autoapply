@@ -2,6 +2,7 @@ import { comboOffers, comboValue, fillCombobox, fillTags } from "./combobox";
 import { choicesOf, chooseOption, isPlaceholder } from "./choose";
 import { OTHER_JOB, planJobs } from "./experience";
 import { describeLogic } from "../../shared/logic";
+import { CONSENT, isAgreement } from "./agreement";
 import { answerOf, findSaved, isLearnable, learnKey, LEARNED_RULE, SEPARATOR } from "./learn";
 import { fillAndCheck, fillDateParts, formatDate, formatNumber, segmentValues, shownValue } from "./fill";
 import type { Highlighter } from "./highlight";
@@ -59,8 +60,6 @@ type Outcome = Omit<ReportItem, "label">;
 const MAX_PASSES = 7;
 const SETTLE_MS = 500;
 const CHOICE_PAUSE_MS = 150;
-/** Agreements are the user's to make, never ours. */
-export const CONSENT = /\b(agree|consent|certify|acknowledge|accept|confirm|attest|declare|terms|privacy|subscribe|newsletter|alerts?)\b/;
 
 function currentValue(f: Field): string {
   if (f.group) return f.group.some((r) => r.checked) ? "checked" : "";
@@ -394,6 +393,9 @@ export async function fillPage(context: RuleContext, hl: Highlighter): Promise<F
       if (saved && key) {
         const reason = `Your saved answer for ${describeLogic(saved)}: please check`;
         m = { rule: LEARNED_RULE, answer: { value: saved.answer, strict: true, unsure: reason }, strength: "strong", question: key };
+      }
+      if (!("unmatched" in m) && isAgreement(field, m.rule.id, m.answer)) {
+        m = { unmatched: true, reason: "Signatures and agreements are left for you", section: sectionOf(field.el) };
       }
       const match = "unmatched" in m || job === OTHER_JOB ? null : m;
 

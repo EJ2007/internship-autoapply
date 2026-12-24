@@ -509,6 +509,25 @@ try {
   });
   await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "LinkedIn", savedAnswers: true }, learnedAnswers: [] }));
 
+  // ---------- signatures and agreements ----------
+  await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "LinkedIn", savedAnswers: true },
+    learnedAnswers: [{ question: "", originalQuestion: "", include: [["ethics"]], exclude: [], answer: "Yes", source: "", updatedAt: 1 }] }));
+  await page.goto(`${base}/agreements.html`);
+  const rAgree = await fill();
+  await check("signatures and agreements are left for you, whatever kind of box", async () => {
+    for (const id of ["sign", "bytyping", "certify18", "signdate", "consentdata", "french"]) assert.equal(await val(id), "", id);
+    for (const id of ["terms", "understand", "ethics"]) assert.equal(await page.isChecked(`#${id}`), false, id);
+    for (const name of ["certifywork", "ethicsyn"]) assert.equal(await radio(name), null, name);
+    assert.deepEqual([item(rAgree, "Signature")?.status, item(rAgree, "Signature")?.reason], ["needs-user", "Signatures and agreements are left for you"]);
+  });
+  await check("ordinary questions next to agreements are still filled", async () => {
+    assert.deepEqual([await val("name"), await val("over18"), await radio("work")], ["Jordan Sample", "Yes", "yes"]);
+    assert.equal(await page.isChecked("#adult"), true);
+    assert.equal(await val("email"), profile.personal.email);
+    assert.notEqual(await val("phone"), "", "a phone box that mentions consent still gets the phone number");
+  });
+  await worker.evaluate(() => chrome.storage.local.set({ settings: { foundVia: "LinkedIn", savedAnswers: true }, learnedAnswers: [] }));
+
   // ---------- date boxes ----------
   for (const [v, desc] of [["wd", "Workday-style month / year segments"], ["wd-shared", "segments sharing a label that says month"], ["wd-plain", "segments with no markings (by position)"], ["wd-real", "Workday box that spills a full month into the year"], ["readonly", "read-only box with a calendar"], ["masked", "box that only takes key presses"]]) {
     await page.goto(`${base}/dates.html?v=${v}`);

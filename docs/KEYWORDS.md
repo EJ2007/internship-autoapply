@@ -130,6 +130,8 @@ How to read it:
 | Someone else's details | With a person word above, these mean "not you" | `name`, `email`, `e mail`, `courriel`, `phone`, `telephone`, `mobile`, `contact`, `address` |
 | Fields never filled | Site search, login, captcha… | `search`, `captcha`, `recaptcha`, `password`, `otp`, `verification code`, `coupon`, `promo`, `keyword` |
 | Agreements | Checkboxes never ticked | `agree`, `consent`, `certify`, `acknowledge`, `accept`, `confirm`, `attest`, `declare`, `terms`, `privacy`, `subscribe`, `newsletter`, `alerts?` |
+| Signatures | Any box with these is left for you | `signature`, `sign (here / below)`, `signed( by)?` |
+| Agreeing | With these, a name or a Yes / No is left for you | `agree`, `consent`, `certify`, `acknowledge`, `attest`, `declare`, `i (hereby )?(accept / confirm / understand / authori[s/z]e)`, `you (hereby )?(accept / understand that / authori[s/z]e)`, `j accepte`, `je (consens / certifie / declare / confirme / comprends)` |
 | "Add education" button | Pressed to add a second school | `add( an / another)? (education / school / degree)( entry)?` |
 | "Add job" button | Pressed once per missing job | `add( an? / another / more / new)? ((work / professional / employment) )?(experience / job / employment / position / employer / history)( history / entry)?` |
 | Placeholder options | Dropdown options that mean "nothing chosen" | `(please )?(select / choose / pick / selectionnez / choisir / choisissez)`, `none selected`, `no selection` |

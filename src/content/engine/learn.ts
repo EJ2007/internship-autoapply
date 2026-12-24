@@ -1,5 +1,6 @@
 import { matchScore } from "../../shared/logic";
 import type { LearnedAnswer } from "../../shared/types";
+import { AGREEING, SIGNATURE } from "./agreement";
 import { comboValue } from "./combobox";
 import { choicesOf, isPlaceholder } from "./choose";
 import { shownValue } from "./fill";
@@ -34,7 +35,7 @@ export function learnKey(f: Field): string | null {
 export function isLearnable(f: Field, ruleId: string | undefined, inJobBlock: boolean): boolean {
   if (f.kind === "textarea" || inJobBlock || (ruleId && NOT_LEARNED_RULES.has(ruleId))) return false;
   const key = learnKey(f);
-  return !!key && !NOT_LEARNED_QUESTIONS.test(key);
+  return !!key && ![NOT_LEARNED_QUESTIONS, SIGNATURE, AGREEING].some((words) => words.test(key));
 }
 
 /** The field's current answer, as it would be saved ("" when unanswered). */

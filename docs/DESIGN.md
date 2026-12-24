@@ -58,6 +58,8 @@ site adapters are added later only for sites that repeatedly break (likely Workd
    include" (comma = AND, "or" = OR) and "Must not include" (NOT). Word endings
    are ignored here, but not in the built-in rules. Answers can also be written on
    the settings page.
+   Signatures and agreements are always left for the user, whichever of these
+   could answer them (`engine/agreement.ts`).
    Order for each field: a sure built-in answer; else a matching saved answer
    (always yellow); else the built-in guess (yellow); else left for the user (red).
    Never offered: essays, "How did you hear", salary, preferred location, GPA,

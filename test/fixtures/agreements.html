@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8" /><title>Signatures and agreements</title></head>
+<body>
+<form>
+  <h2>Before you submit</h2>
+  <!-- Left for the user -->
+  <p><label for="sign">Signature (type your full name)</label><input id="sign" /></p>
+  <p><label for="signdate">Signature date</label><input id="signdate" /></p>
+  <p><label for="bytyping">By entering your full name you agree to the terms</label><input id="bytyping" /></p>
+  <p><label for="certify18">I certify that I am at least 18 years old</label><select id="certify18"><option value="">Select…</option><option>Yes</option><option>No</option></select></p>
+  <p><label for="consentdata">I consent to the processing of my personal data, including my email address</label><select id="consentdata"><option value="">Select…</option><option>Yes</option><option>No</option></select></p>
+  <p><label for="french">Je certifie avoir 18 years or older</label><select id="french"><option value="">Select…</option><option>Yes</option><option>No</option></select></p>
+  <p><label><input type="checkbox" id="terms" /> I agree to the terms and conditions</label></p>
+  <p><label><input type="checkbox" id="understand" /> I understand that I must be legally authorized to work in Canada</label></p>
+  <p><label><input type="checkbox" id="ethics" /> I have read and understood the Code of Ethics</label></p>
+  <fieldset><legend>Do you certify that you are legally authorized to work in Canada?</legend>
+    <label><input type="radio" name="certifywork" value="yes" /> Yes</label><label><input type="radio" name="certifywork" value="no" /> No</label></fieldset>
+  <fieldset><legend>Do you agree to follow our code of ethics?</legend>
+    <label><input type="radio" name="ethicsyn" value="yes" /> Yes</label><label><input type="radio" name="ethicsyn" value="no" /> No</label></fieldset>
+  <!-- Ordinary questions -->
+  <p><label for="name">Full legal name</label><input id="name" /></p>
+  <p><label for="email">Email</label><input id="email" /></p>
+  <p><label for="phone">Phone number. By providing it you consent to receive text messages.</label><input id="phone" /></p>
+  <p><label for="over18">Are you at least 18 years old?</label><select id="over18"><option value="">Select…</option><option>Yes</option><option>No</option></select></p>
+  <p><label><input type="checkbox" id="adult" /> I am 18 years of age or older</label></p>
+  <fieldset><legend>Are you legally authorized to work in Canada?</legend>
+    <label><input type="radio" name="work" value="yes" /> Yes</label><label><input type="radio" name="work" value="no" /> No</label></fieldset>
+</form>
+</body>
+</html>
