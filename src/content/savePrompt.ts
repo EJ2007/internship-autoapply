@@ -1,4 +1,5 @@
 import { describeLogic, excludeText, includeText, matchScore, parseExclude, parseInclude, type Logic } from "../shared/logic";
+import THEME from "../shared/theme.css?inline";
 
 /**
  * Extra feature: the "Save your answer for next time?" card.
@@ -21,25 +22,28 @@ export interface SaveCallbacks {
 
 const CSS = `
 :host { all: initial; }
+${THEME}
 .card {
-  position: fixed; right: 18px; top: 90px; z-index: 2147483647; width: 270px;
-  font: 13px/1.4 system-ui, -apple-system, sans-serif; color: #1d1d1f;
-  background: #fff; border: 1px solid #d4d4d8; border-radius: 10px; padding: 12px;
-  box-shadow: 0 6px 24px rgba(0,0,0,.16);
+  box-sizing: border-box; position: fixed; right: 18px; top: 90px; z-index: 2147483647; width: 296px; padding: 14px;
+  font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--aa-text);
+  background: var(--aa-card); border: 1px solid var(--aa-border); border-radius: 12px; box-shadow: var(--aa-shadow);
 }
-.title { font-weight: 700; margin-bottom: 6px; }
-.q { color: #52525b; margin-bottom: 2px; overflow-wrap: anywhere; }
-.a { font-weight: 600; margin-bottom: 10px; overflow-wrap: anywhere; }
-.row { display: flex; gap: 8px; }
-button { font: inherit; padding: 6px 12px; border-radius: 6px; cursor: pointer; border: 1px solid #d4d4d8; background: #fff; color: #1d1d1f; }
-button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.q { color: var(--aa-muted); margin-bottom: 2px; overflow-wrap: anywhere; }
+.a { font-weight: 600; margin-bottom: 12px; overflow-wrap: anywhere; }
+.row { display: flex; gap: 10px; }
+.row .btn { flex: 1; }
 label { display: block; font-weight: 600; margin-bottom: 4px; }
-input { box-sizing: border-box; width: 100%; font: inherit; padding: 5px 8px; border: 1px solid #d4d4d8; border-radius: 6px; margin-bottom: 4px; }
-.hint { font-size: 12px; color: #6b6b70; margin-bottom: 10px; }
-.logic { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: #15803d; overflow-wrap: anywhere; }
-.logic.warn { color: #b45309; }
-.more { font-size: 12px; color: #6b6b70; margin-top: 8px; }
-.done { color: #15803d; font-weight: 600; }
+input {
+  box-sizing: border-box; width: 100%; font: inherit; padding: 6px 8px; margin-bottom: 4px;
+  border: 1px solid var(--aa-border); border-radius: 6px; background: var(--aa-soft); color: var(--aa-text);
+}
+input:focus-visible { outline: 2px solid var(--aa-focus); outline-offset: 0; }
+.hint { font-size: 12px; color: var(--aa-muted); margin-bottom: 10px; }
+.logic { font-size: 12px; font-weight: 600; margin-bottom: 12px; color: var(--aa-ok); overflow-wrap: anywhere; }
+.logic.warn { color: var(--aa-warn); }
+.more { font-size: 12px; color: var(--aa-muted); margin-top: 8px; }
+.done { color: var(--aa-ok); font-weight: 600; }
 [hidden] { display: none !important; }
 `;
 
@@ -66,7 +70,7 @@ export class SavePrompt {
           <div class="title">${req.updating ? "Update your saved answer?" : "Save your answer for next time?"}</div>
           <div class="q"></div>
           <div class="a"></div>
-          <div class="row"><button class="primary yes">Yes</button><button class="no">No</button></div>
+          <div class="row"><button class="btn solid yes">Yes</button><button class="btn line no">No</button></div>
         </div>
         <div class="keys" hidden>
           <label for="kw">Must include</label>
@@ -76,7 +80,7 @@ export class SavePrompt {
           <input id="not" placeholder="optional, e.g. family, spouse" />
           <div class="hint">Skips questions with any of these.</div>
           <div class="logic" aria-live="polite"></div>
-          <div class="row"><button class="primary save">Save</button><button class="cancel">Cancel</button></div>
+          <div class="row"><button class="btn solid save">Save</button><button class="btn line cancel">Cancel</button></div>
         </div>
         <div class="more" ${waiting ? "" : "hidden"}>${waiting} more answer${waiting === 1 ? "" : "s"} waiting</div>
       </div>`;

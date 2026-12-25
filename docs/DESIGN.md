@@ -45,9 +45,11 @@ site adapters are added later only for sites that repeatedly break (likely Workd
      is typed one key at a time (dates also digits-only, for masks that add "/");
      if it still didn't stick, the box is emptied and marked red.
    - Date inputs hidden behind a styled "MM / YYYY" cover, or read-only date boxes
-     with a calendar, are filled like the rest; the cover is what gets outlined.
+     with a calendar, are filled like the rest; the cover is what gets marked.
 4. **Highlight** — green = filled, yellow = low-confidence, red = unfilled.
-   Drawn as overlays inside the extension's own shadow DOM; the site's inputs are
+   A small circle beside each field (✓, ?, !), or on its corner when there's no room;
+   lone checkboxes have it on the left, away from their text, and groups of choices (Yes / No)
+   have it beside the question. Drawn as overlays inside the extension's own shadow DOM; the site's inputs are
    never restyled or modified beyond their values. Nothing is submitted to the employer.
 5. **Report panel** — after each fill: "Filled 18 of 22 fields", with a list of
    skipped/uncertain fields; clicking one scrolls to and focuses it.
@@ -66,6 +68,15 @@ site adapters are added later only for sites that repeatedly break (likely Workd
    per-school / per-job fields, signatures, dates of signing, agreements.
    Code: `shared/logic.ts`, `engine/learn.ts`, `savePrompt.ts` and one block in `content.ts`; with the
    switch off (or that code removed) filling is unchanged.
+
+## Look
+
+Blue-to-red "glass" theme with light and dark versions (follows the system setting).
+Colors and buttons are in `shared/theme.css`, used by the panel, the save card and the
+settings page. Closed, the panel is a slim bar with a capital AA on the right edge; open,
+it's a box in the bottom right corner. Both sit about 96px up, so they don't cover a
+site's Next button. While filling, Stop takes the place of Fill. The logo everywhere else is
+a lowercase aa; both have a red check mark and were drawn for this project (`shared/logo.ts`).
 
 ## "How did you hear about us?" selector
 

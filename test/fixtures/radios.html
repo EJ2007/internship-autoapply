@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Radio layouts</title>
+<style>body{font:16px sans-serif;margin:20px 40px;max-width:640px}.f{margin:0 0 22px}.opts label{display:block;margin:10px 0}.req::after{content:" *";color:red}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}fieldset{border:0;padding:0;margin:0 0 22px}</style></head>
+<body><form>
+  <!-- question above a plain block of options, no fieldset -->
+  <div class="f"><div id="q1"><b>Have you worked for Example Canada?</b><span style="color:red">*</span></div>
+    <div class="opts"><label><input type="radio" name="r1" value="1"> Yes</label><label><input type="radio" name="r1" value="0"> No</label></div></div>
+  <!-- the * is added by CSS -->
+  <div class="f"><label id="q2" class="req">Are you legally authorized to work in Canada?</label>
+    <div class="opts" role="radiogroup" aria-labelledby="q2"><label><input type="radio" name="r2" value="1"> Yes</label><label><input type="radio" name="r2" value="0"> No</label></div></div>
+  <!-- question and options on one line -->
+  <div class="f"><span id="q3">Will you require sponsorship?</span><label><input type="radio" name="r3" value="1">Yes</label><label><input type="radio" name="r3" value="0">No</label></div>
+  <!-- legend with a long question on two lines and hidden text for screen readers -->
+  <fieldset><legend id="q4"><span>Are you able to travel to other offices across the country for up to one quarter of your working time during the term?</span><span class="sr">Required question with a hidden note</span></legend>
+    <div class="opts"><label><input type="radio" name="r4" value="1"> Yes</label><label><input type="radio" name="r4" value="0"> No</label></div></fieldset>
+  <fieldset><legend id="q5">Which office do you like? (select all that apply) *</legend>
+    <div class="opts"><label><input type="checkbox" name="r5" value="a" required> North</label><label><input type="checkbox" name="r5" value="b"> South</label></div></fieldset>
+</form></body></html>

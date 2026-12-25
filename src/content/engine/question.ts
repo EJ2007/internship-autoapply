@@ -29,24 +29,26 @@ function byIds(ids: string | null): string {
     .join(" ");
 }
 
-/** Text of the nearest preceding sibling (walking up a few levels) that has text. */
-function nearbyText(el: Element): string {
+/** The nearest preceding sibling (walking up a few levels) that has text. */
+function nearbyElement(el: Element): Element | null {
   let node: Element | null = el;
   for (let depth = 0; node && depth < 4; depth++) {
     let sib = node.previousElementSibling;
     while (sib) {
       // A sibling holding its own inputs is another field's area: its text isn't ours.
-      if (sib.matches("input, select, textarea") || sib.querySelector("input, select, textarea")) return "";
+      if (sib.matches("input, select, textarea") || sib.querySelector("input, select, textarea")) return null;
       const t = textOf(sib);
-      if (t && !/^(select|choose|search)\b.{0,20}$/i.test(t)) return t.slice(0, 150); // skip "Select…" placeholders
+      if (t && !/^(select|choose|search)\b.{0,20}$/i.test(t)) return sib; // skip "Select…" placeholders
       sib = sib.previousElementSibling;
     }
     node = node.parentElement;
     // Stop at a container that holds several fields: its text belongs to all of them.
     if (node && node.querySelectorAll("input, select, textarea").length > 3) break;
   }
-  return "";
+  return null;
 }
+
+const nearbyText = (el: Element) => textOf(nearbyElement(el)).slice(0, 150);
 
 /** All text describing a single control, strongest first. */
 export function questionTexts(el: HTMLElement): QuestionText[] {
@@ -78,20 +80,31 @@ export function groupContainer(group: HTMLElement[]): HTMLElement {
   return node;
 }
 
-/** Text inside the container that comes before the first option, e.g. <p>Question?</p>. */
-function textBeforeOptions(container: HTMLElement, group: HTMLInputElement[]): string {
+/** The element inside the container that comes before the first option, e.g. <p>Question?</p>. */
+function elementBeforeOptions(container: HTMLElement, group: HTMLInputElement[]): Element | null {
   const own = new Set(group.flatMap((g) => Array.from(g.labels ?? [])).map((l) => textOf(l)));
   let node: HTMLElement = group[0];
   while (node !== container) {
     for (let sib = node.previousElementSibling; sib; sib = sib.previousElementSibling) {
       if (sib.matches("input, select, textarea") || sib.querySelector("input, select, textarea")) break;
       const t = textOf(sib);
-      if (t && !own.has(t)) return t;
+      if (t && !own.has(t)) return sib;
     }
     if (!node.parentElement) break;
     node = node.parentElement;
   }
-  return "";
+  return null;
+}
+
+/** The fieldset / group around these options, unless it also holds other questions ("Personal information"). */
+function ownWrapper(group: HTMLInputElement[]): Element | null {
+  const wrapper = group[0].closest('fieldset, [role="radiogroup"], [role="group"]');
+  const ours =
+    wrapper &&
+    Array.from(wrapper.querySelectorAll("input, select, textarea")).every(
+      (c) => group.includes(c as HTMLInputElement) || (c as HTMLInputElement).type === "hidden",
+    );
+  return ours ? wrapper : null;
 }
 
 /** Question text for a radio/checkbox group: its legend, group label or the text above it. */
@@ -102,21 +115,63 @@ export function groupQuestionTexts(group: HTMLInputElement[]): QuestionText[] {
     if (t && !out.some((o) => o.text === t)) out.push({ text: t, strength });
   };
   const container = groupContainer(group);
-  const wrapper = group[0].closest('fieldset, [role="radiogroup"], [role="group"]');
-  // A fieldset around several questions ("Personal information") doesn't name this one.
-  const ours =
-    wrapper &&
-    Array.from(wrapper.querySelectorAll("input, select, textarea")).every(
-      (c) => group.includes(c as HTMLInputElement) || (c as HTMLInputElement).type === "hidden",
-    );
-  if (wrapper && ours) {
+  const wrapper = ownWrapper(group);
+  if (wrapper) {
     add(byIds(wrapper.getAttribute("aria-labelledby")), "strong");
     add(wrapper.getAttribute("aria-label") ?? "", "strong");
     add(textOf(wrapper.querySelector("legend")), "strong");
   }
-  add(textBeforeOptions(container, group), "strong");
-  add(nearbyText(wrapper && ours ? wrapper : container), "weak");
+  add(textOf(elementBeforeOptions(container, group)), "strong");
+  add(nearbyText(wrapper ?? container), "weak");
   return out;
+}
+
+/** Where a radio/checkbox group's question is written on the page: same places as above, first one that shows. */
+export function groupQuestionEnd(group: HTMLInputElement[]): TextEnd | null {
+  const container = groupContainer(group);
+  const wrapper = ownWrapper(group);
+  const places = [
+    ...(wrapper?.getAttribute("aria-labelledby") ?? "").split(/\s+/).map((id) => (id ? document.getElementById(id) : null)),
+    wrapper?.querySelector("legend"),
+    elementBeforeOptions(container, group),
+    nearbyElement(wrapper ?? container),
+  ];
+  for (const el of places) {
+    const end = el && textEnd(el);
+    if (end) return end;
+  }
+  return null;
+}
+
+export interface TextEnd {
+  /** The last line of the text. */
+  line: DOMRect;
+  /** Room taken by a "*" the site adds with CSS, which has no text of its own to measure. */
+  extra: number;
+}
+
+/** Where the visible text of an element ends. */
+function textEnd(el: Element): TextEnd | null {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let end: TextEnd | null = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const parent = node.parentElement!;
+    const size = parent.getBoundingClientRect();
+    // Skips screen-reader-only text, which is hidden by shrinking it to 1px.
+    if (!node.textContent?.trim() || !parent.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    if (getComputedStyle(parent).display !== "inline" && (size.width < 2 || size.height < 2)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const line = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0).at(-1);
+    if (!line) continue;
+    let extra = 0;
+    for (let p: Element | null = parent; p; p = p === el ? null : p.parentElement) {
+      const after = getComputedStyle(p, "::after");
+      if (/[^\s"']/.test(after.content.replace(/^(none|normal)$/, ""))) extra = parseFloat(after.fontSize) * 0.75;
+    }
+    end = { line, extra };
+  }
+  return end;
 }
 
 /** Short human-readable label for the report panel. */

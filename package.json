@@ -1,6 +1,6 @@
 {
   "name": "internship-autoapply",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node scripts/keywords.mjs --check && node test/e2e.mjs",
     "keywords": "node scripts/keywords.mjs",
+    "icons": "node scripts/icons.mjs",
     "demo": "vite test/fixtures --open /application.html",
     "package": "npm run build && node scripts/package.mjs"
   },

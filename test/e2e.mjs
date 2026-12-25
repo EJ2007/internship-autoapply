@@ -613,6 +613,16 @@ try {
     assert.equal(await page.evaluate(() => window.skillSearches), searches);
     assert.equal(await skillTags(), SAMPLE_SKILLS);
   });
+  await page.goto(`${base}/workday-languages.html?numbered`);
+  const rNum = await fill();
+  await check("Workday languages: numbered levels (5 - Fluent) are picked, Comprehension included", async () => {
+    assert.deepEqual(await langs(), [
+      "English | fluent | 5 - Fluent | 5 - Fluent | 5 - Fluent | 5 - Fluent | 5 - Fluent",
+      "French | fluent | 5 - Fluent | 5 - Fluent | 5 - Fluent | 5 - Fluent | 5 - Fluent",
+      "Spanish | - | 4 - Advanced | 3 - Intermediate | 4 - Advanced | 3 - Intermediate | 1 - Beginner",
+    ]);
+    assert.ok(rNum.items.filter((i) => /^lang/.test(i.ruleId ?? "")).every((i) => i.status === "filled" || i.ruleId === "langFluent"), "all green (Spanish isn't fluent, so that box stays unticked)");
+  });
   await page.goto(`${base}/workday-languages.html?preskills=Python,Git`);
   await fill();
   await check("Workday skills: ones already there (from the résumé) aren't added twice", async () => {
@@ -795,15 +805,15 @@ try {
   await page.goto(`${base}/application.html`);
   await fill();
   const cdp = await context.newCDPSession(page);
-  const inPanel = async (selector) => {
+  const inPanel = async (selector, tag = "AUTOAPPLY-PANEL") => {
     const { root } = await cdp.send("DOM.getDocument", { depth: -1, pierce: true });
-    const find = (n) => (n.nodeName === "AUTOAPPLY-PANEL" ? n.shadowRoots[0] : (n.children ?? []).map(find).find(Boolean));
+    const find = (n) => (n.nodeName === tag ? n.shadowRoots[0] : (n.children ?? []).map(find).find(Boolean));
     const { nodeIds } = await cdp.send("DOM.querySelectorAll", { nodeId: find(root).nodeId, selector });
     return Promise.all(
       nodeIds.map(async (nodeId) => {
         const { object } = await cdp.send("DOM.resolveNode", { nodeId });
         const call = (fn) => cdp.send("Runtime.callFunctionOn", { objectId: object.objectId, functionDeclaration: fn, returnByValue: true }).then((r) => r.result.value);
-        return { text: await call("function(){return this.innerText}"), visible: await call("function(){return this.getClientRects().length > 0}"), click: () => call("function(){this.click()}") };
+        return { text: await call("function(){return this.innerText}"), visible: await call("function(){return this.getClientRects().length > 0}"), box: await call("function(){const r = this.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mark: this.firstElementChild?.getAttribute('class') }}"), click: () => call("function(){this.click()}") };
       }),
     );
   };
@@ -812,6 +822,21 @@ try {
     const items = await inPanel(".item");
     assert.equal(items.length, 6);
     assert.match(items.at(-1).text, /Guessed from nearby text/);
+  });
+  await check("a circle beside each field, not on top of it; checkboxes have it on the left, away from their text", async () => {
+    const dots = (await inPanel(".box", "AUTOAPPLY-HIGHLIGHTS")).map((d) => d.box);
+    const dotOf = async (sel, side) => {
+      const f = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
+      return dots.find((d) => d.top < f.bottom && d.bottom > f.top && (side === "right" ? d.left >= f.right && d.left < f.right + 12 : d.right <= f.left && d.right > f.left - 12));
+    };
+    assert.equal((await dotOf("#fn", "right"))?.mark, "dot filled");
+    assert.equal((await dotOf("#gh", "right"))?.mark, "dot uncertain");
+    assert.equal((await dotOf("#why", "right"))?.mark, "dot needs-user");
+    assert.equal((await dotOf("#cert", "left"))?.mark, "dot needs-user");
+  });
+  await check("the panel leaves the bottom of the page free for the site's Next button", async () => {
+    const { bottom } = (await inPanel(".panel"))[0].box;
+    assert.ok((await page.evaluate(() => innerHeight)) - bottom >= 90);
   });
   await check("clicking an item jumps to the field; answering it updates the list", async () => {
     await (await inPanel(".item")).find((i) => i.text.startsWith("Why do you want")).click();
@@ -822,6 +847,27 @@ try {
     assert.equal((await inPanel(".status"))[0].text, "Filled 24 of 27 fields · 3 need you · 2 to check");
     assert.equal((await inPanel(".item")).length, 5);
   });
+  // ---------- circles for groups of choices ----------
+  await page.goto(`${base}/radios.html`);
+  await fill();
+  await check("Yes / No groups: the circle is beside the question, never beside or on one of the choices", async () => {
+    const dots = (await inPanel(".box", "AUTOAPPLY-HIGHLIGHTS")).map((d) => d.box);
+    assert.equal(dots.length, 5);
+    const where = await page.evaluate(() => [1, 2, 3, 4, 5].map((n) => {
+      const flat = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector(`#q${n} span:not(.sr):not([style])`) ?? document.getElementById(`q${n}`));
+      return { line: flat([...range.getClientRects()].at(-1)), choices: [...document.querySelectorAll(`[name=r${n}]`)].map((i) => flat(i.parentElement.getBoundingClientRect())) };
+    }));
+    where.forEach(({ line, choices }, i) => {
+      const dot = dots.find((d) => (d.top + d.bottom) / 2 > line.top && (d.top + d.bottom) / 2 < line.bottom);
+      assert.ok(dot, `question ${i + 1}: circle on the question's last line`);
+      const gap = i === 2 ? line.left - dot.right : dot.left - line.right; // 3: choices follow on the same line, so it goes before
+      assert.ok(gap >= 0 && gap < 30, `question ${i + 1}: right next to the text (${gap}px)`);
+      if (i === 1) assert.ok(gap >= 14, "clear of the * added by CSS");
+      assert.ok(!choices.some((c) => c.left < dot.right && c.right > dot.left && c.top < dot.bottom && c.bottom > dot.top), `question ${i + 1}: not on a choice`);
+    });
+  });
   // ---------- Stop button ----------
   const stopVisible = async () => (await inPanel(".stop"))[0].visible;
   const pressPanel = async (sel) => (await inPanel(sel))[0].click();
@@ -830,7 +876,7 @@ try {
     assert.equal(await stopVisible(), false, "Stop is hidden again");
     assert.equal((await inPanel(".status"))[0].text, "", "no report");
     assert.equal((await inPanel(".item")).length, 0);
-    assert.equal(await page.$("autoapply-highlights"), null, "no outlines");
+    assert.equal(await page.$("autoapply-highlights"), null, "no circles");
   };
   await page.goto(`${base}/workday-languages.html`);
   await pressPanel(".pill");
@@ -838,6 +884,7 @@ try {
     await defaultPanel();
     await pressPanel(".fill");
     assert.equal(await stopVisible(), true);
+    assert.equal((await inPanel(".fill"))[0].visible, false, "Stop takes the place of Fill");
     const tags = () => page.$$eval("#skill-tags [data-automation-id=promptOption]", (ts) => ts.length);
     await page.waitForSelector("#skill-tags [data-automation-id=promptOption]", { state: "attached" });
     await pressPanel(".stop");

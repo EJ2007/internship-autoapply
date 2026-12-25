@@ -8,7 +8,7 @@ export interface Field {
   kind: FieldKind;
   /** The control to fill / highlight (the container, for groups). */
   el: HTMLElement;
-  /** What to outline, when the control itself is tiny (searchable dropdowns). */
+  /** What to mark, when the control itself is tiny (searchable dropdowns). */
   box?: HTMLElement;
   /** Every input of a radio or checkbox group; the input itself for a lone checkbox. */
   group?: HTMLInputElement[];
@@ -142,7 +142,7 @@ export function scanFields(root: ParentNode = document): Field[] {
     if (seen.has(el)) continue;
 
     const isChoice = el instanceof HTMLInputElement && (el.type === "radio" || el.type === "checkbox");
-    // A date input hidden behind its "MM / YYYY" cover still counts; the cover is outlined.
+    // A date input hidden behind its "MM / YYYY" cover still counts; the cover is marked.
     let cover: HTMLElement | undefined;
     if (!isChoice && !isVisible(el)) {
       const c = el instanceof HTMLInputElement && TEXT_TYPES.has(el.type.toLowerCase()) && isDateLike(el) ? coverOf(el) : null;

@@ -176,7 +176,7 @@ async function main() {
     }
   });
 
-  // Show the small "AutoApply" pill automatically on pages that look like a form.
+  // Show the small bar with the logo automatically on pages that look like a form.
   // Many application forms render late (SPAs), so keep watching.
   const MIN_FIELDS = 3;
   const check = () => {

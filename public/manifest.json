@@ -1,11 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Internship AutoApply",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Fills job application forms from your local profile. You review and submit.",
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
   "permissions": ["storage"],
   "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_title": "Internship AutoApply: show panel" },
+  "action": {
+    "default_title": "Internship AutoApply: show panel",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
   "options_page": "options/index.html",
   "content_scripts": [
     {

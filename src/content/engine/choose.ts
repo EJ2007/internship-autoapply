@@ -66,12 +66,15 @@ function dateSpellings(iso: string, choices: Choice[]): string[] {
 const only = <T>(list: T[]): T | null => (list.length === 1 ? list[0] : null);
 const hasPhrase = (text: string, phrase: string) => ` ${text} `.includes(` ${phrase} `);
 
+/** Numbering in front of an option: "5 - Fluent", "5. Fluent", "(5) Fluent". Not "4-year degree" or "2 - 3 years". */
+const NUMBERING = /^\s*(\d{1,2}\s*[-–—.):]|\(\d{1,2}\))\s+(?=\p{L})/u;
+
 /**
  * Pick the option that answers the question. Returns null instead of guessing
  * when nothing fits or several options fit equally well.
  */
 export function chooseOption(choices: Choice[], a: Extract<Answer, { value: string }>): { choice: Choice; sure: boolean } | null {
-  const list = choices.map((c) => ({ c, t: normalize(c.text), v: normalize(c.value) }));
+  const list = choices.map((c) => ({ c, t: normalize(c.text.replace(NUMBERING, "")), full: normalize(c.text), v: normalize(c.value) }));
   const wanted = (a.kind === "date" ? dateSpellings(a.value, choices) : [a.value, ...(a.options ?? [])])
     .map(normalize)
     .filter(Boolean);
@@ -86,7 +89,7 @@ export function chooseOption(choices: Choice[], a: Extract<Answer, { value: stri
     if (hits.some((h) => h.length)) return null; // several fit equally well
   }
   for (const w of wanted) {
-    const hit = only(list.filter((o) => o.t === w)) ?? only(list.filter((o) => o.v === w));
+    const hit = only(list.filter((o) => o.full === w)) ?? only(list.filter((o) => o.t === w)) ?? only(list.filter((o) => o.v === w));
     if (hit) return { choice: hit.c, sure: true };
   }
   if (a.kind === "date") return null;

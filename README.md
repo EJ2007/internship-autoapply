@@ -6,7 +6,7 @@ fill, fix anything it missed, upload your résumé, and press Submit yourself.
 
 [![Download for Chrome](docs/download-button.svg)](https://github.com/EJ2007/internship-autoapply/releases/latest/download/internship-autoapply.zip)
 
-Free · about 40 KB · [How to install](#option-a-download-it) · [Build from source](#option-b-build-it-from-source)
+Free · about 65 KB · [How to install](#option-a-download-it) · [Build from source](#option-b-build-it-from-source)
 
 > **Status:** early development. Filling works one page at a time, including
 > work experience and optional saved answers (see [Roadmap](#roadmap)).
@@ -21,14 +21,14 @@ Free · about 40 KB · [How to install](#option-a-download-it) · [Build from so
   checkboxes, and searchable dropdowns (it types "Software Eng" and picks
   *Software Engineering* from the list).
 - **"Filled 18 of 22 fields" report.** Skipped fields are listed. Click one to jump to it.
-- **Color highlights only you can see.** Green = filled, yellow = unsure,
-  red = needs you. Nothing is added to what gets submitted.
+- **Colored circles only you can see.** Beside each field: green ✓ = filled,
+  yellow ? = unsure, red ! = needs you. Nothing is added to what gets submitted.
 - **Doesn't guess.** Unclear questions are left for you, existing answers are never
   overwritten, and signatures and agreements are never filled.
 - **Your own answers.** Save an answer once and it's reused for similar questions.
   You choose the keywords: `serve or service, military` but not `family`. Always
   marked yellow for you to check.
-- **Stop button.** Appears while it's filling. Stop any time and carry on by hand,
+- **Stop button.** Replaces **Fill this page** while it's filling. Stop any time and carry on by hand,
   or click **Fill this page** again.
 - **"Found via" picker.** Choose LinkedIn / Indeed / Jobright / Other once per
   application to answer "How did you hear about us?".
@@ -91,8 +91,8 @@ your own profile before applying anywhere: it replaces the sample completely.
 ## Use it
 
 1. Open a job application page. If it was open before you installed, refresh it.
-2. Click **Fill this page** on the floating panel. No panel? Click the
-   extension's toolbar icon (pin it from the puzzle menu). If it gets stuck,
+2. Click the bar with the AA logo on the right edge, then **Fill this page**. No
+   bar? Click the extension's toolbar icon (pin it from the puzzle menu). If it gets stuck,
    click **Stop**.
 3. Check every answer, fix what's yellow or red, upload your résumé, and submit
    yourself. On multi-page applications, click **Fill this page** on each page.
@@ -161,6 +161,7 @@ npm run typecheck   # types only
 npm test            # end-to-end test (needs a build first)
 npm run demo        # open a practice form in your browser
 npm run keywords    # regenerate docs/KEYWORDS.md after changing rules
+npm run icons       # redraw the toolbar icons after changing the logo
 npm run package     # build the zip for a release (macOS / Linux)
 ```
 
@@ -192,9 +193,11 @@ refresh any open application tabs.
 │   └── sample-profile.json  fictional profile for testing and demos
 ├── personal/                your own data (git-ignored; create it yourself)
 ├── scripts/
+│   ├── icons.mjs            draws the toolbar icons from the logo
 │   ├── keywords.mjs         writes docs/KEYWORDS.md from the rules
 │   └── package.mjs          packs the zip for a release
 ├── public/
+│   ├── icons/               toolbar icons (generated)
 │   └── manifest.json        Chrome extension manifest (MV3)
 ├── src/
 │   ├── background.ts        toolbar button, opens settings
@@ -202,6 +205,7 @@ refresh any open application tabs.
 │   │   ├── content.ts       entry point; shows the panel on form pages
 │   │   ├── panel.ts         floating panel (shadow DOM)
 │   │   ├── savePrompt.ts    "save this answer?" card
+│   │   ├── marks.ts         green/yellow/red circles
 │   │   └── engine/          the fill engine
 │   │       ├── scan.ts      find visible, fillable fields
 │   │       ├── question.ts  work out what each field is asking
@@ -217,10 +221,10 @@ refresh any open application tabs.
 │   │       ├── text.ts      text clean-up helpers
 │   │       ├── fill.ts      set values so React/Vue/Angular notice
 │   │       ├── stop.ts      the Stop button: breaks out of any wait
-│   │       ├── highlight.ts green/yellow/red overlays
+│   │       ├── highlight.ts puts a circle beside each field
 │   │       └── index.ts     runs a fill, builds the report
 │   ├── options/             settings page: profile editor, saved answers
-│   └── shared/              storage, types, language levels, saved-answer keywords
+│   └── shared/              storage, types, theme, logo, language levels, saved-answer keywords
 ├── test/
 │   ├── e2e.mjs              end-to-end test
 │   ├── probe.mjs            try the extension on a real URL

@@ -3,24 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <title>Internship AutoApply: Settings</title>
+    <link rel="icon" href="/icons/icon-32.png" />
+    <link rel="stylesheet" href="../shared/theme.css" />
     <link rel="stylesheet" href="./options.css" />
   </head>
   <body>
     <header>
-      <h1>Internship AutoApply</h1>
-      <p class="sub">Your profile is stored only in this browser.</p>
+      <span class="logo-tile" id="logo"></span>
+      <div>
+        <h1>Internship AutoApply</h1>
+        <p class="sub">Your profile is stored only in this browser.</p>
+      </div>
     </header>
 
     <div class="toolbar">
-      <button id="save" class="primary" disabled>Save</button>
+      <button id="save" class="btn solid" disabled>Save</button>
       <span id="status" class="status"></span>
       <span class="spacer"></span>
-      <label class="button">
+      <label class="btn line">
         Import JSON
         <input id="import" type="file" accept="application/json,.json" hidden />
       </label>
-      <button id="export">Export JSON</button>
-      <button id="clear" class="danger">Clear profile</button>
+      <button id="export" class="btn line">Export JSON</button>
+      <button id="clear" class="btn danger">Clear profile</button>
     </div>
 
     <main>
@@ -40,7 +45,7 @@
         <p class="hint"><b>Must include:</b> a comma means both must appear, “or” means either one is fine. Word endings don't matter
           (“serve” also finds “served”). <b>Must not include:</b> any of these words skips the question.</p>
         <div id="learned"></div>
-        <button id="add-answer">Add a saved answer</button>
+        <button id="add-answer" class="btn line">Add a saved answer</button>
       </section>
     </main>
 

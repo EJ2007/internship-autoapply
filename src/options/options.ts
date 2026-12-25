@@ -1,6 +1,7 @@
 import { getLearnedAnswers, getProfile, getSettings, saveLearnedAnswers, saveProfile, saveSettings } from "../shared/storage";
 import { LANGUAGE_LEVEL_LABELS, LANGUAGE_LEVELS, LANGUAGE_SKILLS, migrateProfile, toLanguageLevel } from "../shared/languages";
 import { describeLogic, excludeText, includeText, parseExclude, parseInclude } from "../shared/logic";
+import { logoSvg } from "../shared/logo";
 import type { Json, JsonObject, LearnedAnswer, Profile } from "../shared/types";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,6 +18,8 @@ const els = {
   addAnswer: $<HTMLButtonElement>("add-answer"),
   savedToggle: $<HTMLInputElement>("saved-toggle"),
 };
+
+$("logo").innerHTML = logoSvg();
 
 /** Working copy edited in place by the form; saved on "Save". */
 let draft: Profile | null = null;
@@ -157,7 +160,7 @@ function renderObjectList(list: Json[], label: string): HTMLElement {
     const actions = document.createElement("div");
     actions.className = "item-actions";
     const rm = document.createElement("button");
-    rm.className = "small danger";
+    rm.className = "btn danger small";
     rm.textContent = "Remove";
     rm.onclick = () => {
       list.splice(i, 1);
@@ -170,7 +173,7 @@ function renderObjectList(list: Json[], label: string): HTMLElement {
   });
 
   const add = document.createElement("button");
-  add.className = "small";
+  add.className = "btn line small";
   add.textContent = `Add ${label.toLowerCase()} entry`;
   add.onclick = () => {
     list.push(list.length ? blankLike(list[0]) : {});
@@ -245,7 +248,7 @@ function answerCard(a: LearnedAnswer): HTMLElement {
   foot.className = "answer-foot";
   const logic = document.createElement("span");
   const del = document.createElement("button");
-  del.className = "small danger";
+  del.className = "btn danger small";
   del.textContent = "Delete";
   foot.append(logic, del);
   card.appendChild(foot);

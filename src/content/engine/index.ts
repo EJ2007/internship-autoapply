@@ -28,7 +28,7 @@ export interface AttentionItem {
   label: string;
   status: "needs-user" | "uncertain";
   reason: string;
-  /** The outlined element. */
+  /** The marked element. */
   target: HTMLElement;
 }
 
@@ -534,7 +534,10 @@ export async function fillPage(context: RuleContext, hl: Highlighter): Promise<F
     else report.filled++;
     if (status === "uncertain") report.uncertain++;
     if (status === "already-filled") continue;
-    hl.mark(field.box ?? field.el, status, field.kind === "combobox" ? () => comboValue(field.el) !== "" : undefined);
+    hl.mark(field.box ?? field.el, status, {
+      answered: field.kind === "combobox" ? () => comboValue(field.el) !== "" : undefined,
+      options: field.kind === "radio" || field.kind === "checkboxes" ? field.group : undefined,
+    });
     if (status !== "filled") {
       report.attention.push({ label: displayLabel(field.texts), status, reason: outcome.reason ?? "", target: field.box ?? field.el });
     }

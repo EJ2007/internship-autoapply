@@ -1,0 +1,93 @@
+/* Colors and buttons shared by the panel, the save card and the settings page.
+   The names start with --aa- so a job site's own CSS variables can't clash. */
+:root, :host {
+  color-scheme: light dark;
+  --aa-bg: #f5f7fc;
+  --aa-card: #fff;
+  --aa-soft: #f5f8ff;
+  --aa-text: #14172b;
+  --aa-muted: #5d6380;
+  --aa-border: #dbe3f5;
+  --aa-focus: #2f74ff;
+  --aa-danger: #c81e35;
+  --aa-ok: #15803d;
+  --aa-warn: #b45309;
+  --aa-shadow: 0 10px 34px rgba(24, 52, 120, .2);
+  /* Glass: a see-through blue-to-red tint with a bright top edge. */
+  --aa-glass:
+    linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .05) 50%),
+    linear-gradient(50deg, rgba(15, 98, 254, .26) 35%, rgba(120, 90, 210, .24) 68%, rgba(255, 77, 94, .34));
+  --aa-glass-base: rgba(255, 255, 255, .72);
+  --aa-ink: #123c9c;
+  --aa-tick: #e23a52;
+  --aa-rim: rgba(255, 255, 255, .8);
+  --aa-line: rgba(60, 110, 230, .42);
+  --aa-edge: linear-gradient(45deg, #4d94ff 30%, #8f7fd0 62%, #ff4d5e);
+  --aa-edge-text: linear-gradient(90deg, #1f5fe8, #8a55b0 55%, #d9364f);
+}
+@media (prefers-color-scheme: dark) {
+  :root, :host {
+    --aa-bg: #10121b;
+    --aa-card: #171a26;
+    --aa-soft: #1f2434;
+    --aa-text: #eceefa;
+    --aa-muted: #9ba3c0;
+    --aa-border: #30374d;
+    --aa-focus: #7db0ff;
+    --aa-danger: #ff8590;
+    --aa-ok: #4ade80;
+    --aa-warn: #fbbf24;
+    --aa-shadow: 0 10px 34px rgba(0, 0, 0, .55);
+    --aa-glass:
+      linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .02) 50%),
+      linear-gradient(50deg, rgba(40, 115, 255, .36) 35%, rgba(130, 100, 220, .32) 68%, rgba(255, 77, 94, .42));
+    --aa-glass-base: rgba(23, 26, 38, .8);
+    --aa-ink: #e6eeff;
+    --aa-tick: #ff8c98;
+    --aa-rim: rgba(255, 255, 255, .28);
+    --aa-line: rgba(130, 170, 255, .4);
+    --aa-edge-text: linear-gradient(90deg, #7db0ff, #c39be0 55%, #ff8590);
+  }
+}
+
+.btn {
+  box-sizing: border-box;
+  font: 700 12px/1.2 "Avenir Next", Avenir, "Century Gothic", Futura, system-ui, sans-serif;
+  letter-spacing: .12em; text-transform: uppercase; text-align: center;
+  padding: 11px 16px; border: 2px solid transparent; border-radius: 8px; cursor: pointer;
+  transition: filter .15s, box-shadow .15s;
+}
+.btn:focus-visible { outline: 2px solid var(--aa-focus); outline-offset: 2px; }
+.btn:disabled { opacity: .5; cursor: default; box-shadow: none; }
+
+/* Main action: filled with glass. */
+.btn.solid {
+  color: var(--aa-ink); background: var(--aa-glass); border: 1px solid var(--aa-line); padding: 12px 17px;
+  box-shadow: inset 0 1px 0 var(--aa-rim), 0 6px 18px rgba(40, 110, 255, .22);
+}
+.btn.solid:hover:enabled { filter: saturate(1.5) brightness(.97); box-shadow: inset 0 1px 0 var(--aa-rim), 0 6px 22px rgba(40, 110, 255, .38); }
+
+/* Everything else: blue-to-red outline and text. */
+.btn.line {
+  color: var(--aa-ink);
+  background: linear-gradient(var(--aa-card), var(--aa-card)) padding-box, var(--aa-edge) border-box;
+}
+@supports (background-clip: text) {
+  .btn.line {
+    color: transparent;
+    background: var(--aa-edge-text) text, linear-gradient(var(--aa-card), var(--aa-card)) padding-box, var(--aa-edge) border-box;
+  }
+}
+.btn.line:hover { box-shadow: 0 4px 14px rgba(40, 110, 255, .28); }
+
+.btn.danger { color: var(--aa-danger); background: none; }
+.btn.danger:hover { background: color-mix(in srgb, var(--aa-danger) 10%, transparent); }
+.btn.small { font-size: 11px; letter-spacing: .08em; padding: 5px 10px; border-radius: 6px; }
+
+/* The logo on its glass tile. */
+.logo-tile {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 7px;
+  color: var(--aa-ink); background: var(--aa-glass);
+  box-shadow: inset 0 0 0 1px var(--aa-line), inset 0 1px 0 1px var(--aa-rim);
+}
+.logo-tile svg { width: 82%; height: 82%; }

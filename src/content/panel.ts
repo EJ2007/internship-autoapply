@@ -1,5 +1,8 @@
 import type { AttentionItem, FillReport } from "./engine";
+import { barLogoSvg, logoSvg } from "../shared/logo";
+import THEME from "../shared/theme.css?inline";
 import { FOUND_VIA_OPTIONS, type FoundVia } from "../shared/types";
+import { DOT_CSS, dotSvg } from "./marks";
 
 /**
  * Floating panel, rendered inside a closed shadow root so the site's CSS can't
@@ -15,44 +18,52 @@ export interface PanelCallbacks {
 
 const CSS = `
 :host { all: initial; }
+${THEME}
+${DOT_CSS}
+/* High enough to leave a site's "Next" / "Submit" row at the bottom free. */
 .wrap {
-  position: fixed; right: 18px; bottom: 18px; z-index: 2147483647;
-  font: 13px/1.4 system-ui, -apple-system, sans-serif; color: #1d1d1f;
+  position: fixed; right: 0; bottom: min(96px, 20vh); z-index: 2147483647;
+  font: 13px/1.4 system-ui, -apple-system, sans-serif; color: var(--aa-text);
 }
-.pill, .panel {
-  background: #fff; border: 1px solid #d4d4d8; border-radius: 10px;
-  box-shadow: 0 6px 24px rgba(0,0,0,.14);
+.pill {
+  box-sizing: border-box; width: 42px; height: 112px; padding: 0; cursor: pointer; color: var(--aa-ink);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  border: 1px solid var(--aa-line); border-right: 0; border-radius: 12px 0 0 12px;
+  background: var(--aa-glass), var(--aa-glass-base);
+  backdrop-filter: blur(10px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--aa-rim), 0 6px 18px rgba(40, 110, 255, .22);
+  transition: width .15s;
 }
-.pill { padding: 7px 12px; cursor: pointer; font-weight: 600; user-select: none; }
-.pill:hover { background: #f4f4f5; }
-.panel { width: 260px; padding: 12px; }
-.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.title { font-weight: 700; }
-.icon { border: 0; background: none; cursor: pointer; font-size: 15px; color: #6b6b70; padding: 2px 4px; }
-.icon:hover { color: #1d1d1f; }
-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; color: #52525b; }
-select { font: inherit; padding: 3px 6px; border: 1px solid #d4d4d8; border-radius: 6px; background: #fff; color: #1d1d1f; }
-.fill {
-  width: 100%; font: inherit; font-weight: 600; padding: 8px; cursor: pointer;
-  border: 0; border-radius: 7px; background: #2563eb; color: #fff;
+.pill:hover { width: 48px; }
+.pill:focus-visible { outline: 2px solid var(--aa-focus); outline-offset: 2px; }
+.pill svg { width: 34px; height: 34px; }
+.pill i { width: 14px; height: 2px; margin-bottom: 5px; border-radius: 2px; background: currentColor; opacity: .6; box-shadow: 0 5px currentColor; }
+.panel {
+  box-sizing: border-box; width: 276px; margin-right: 18px; padding: 14px;
+  max-height: calc(100vh - min(96px, 20vh) - 12px); display: flex; flex-direction: column;
+  background: var(--aa-card); border: 1px solid var(--aa-border); border-radius: 12px; box-shadow: var(--aa-shadow);
 }
-.fill:hover { background: #1d4ed8; }
-.stop {
-  float: right; margin: 5px 0 0 8px; font: inherit; font-weight: 600; padding: 2px 12px; cursor: pointer;
-  border: 1px solid #dc2626; border-radius: 6px; background: #fff; color: #dc2626;
-}
-.stop:hover { background: #fef2f2; }
-.status { margin-top: 8px; color: #52525b; min-height: 1.4em; }
-.note { margin-top: 4px; font-size: 12px; color: #15803d; }
-.list { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
+.panel > * { flex: none; }
+.head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.title { flex: 1; font-weight: 700; font-size: 14px; }
+.icon { border: 0; border-radius: 5px; background: none; cursor: pointer; font-size: 15px; color: var(--aa-muted); padding: 2px 5px; }
+.icon:hover { color: var(--aa-text); background: var(--aa-soft); }
+label { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; color: var(--aa-muted); }
+select { font: inherit; padding: 4px 8px; border: 1px solid var(--aa-border); border-radius: 6px; background: var(--aa-soft); color: var(--aa-text); }
+.icon:focus-visible, select:focus-visible { outline: 2px solid var(--aa-focus); outline-offset: 1px; }
+.status { margin-top: 12px; color: var(--aa-muted); min-height: 1.4em; }
+.note { margin-top: 4px; font-size: 12px; color: var(--aa-ok); }
+.panel > .list { flex: 0 1 auto; min-height: 0; list-style: none; margin: 6px 0 0; padding: 0; max-height: 240px; overflow-y: auto; }
 .item {
-  display: block; width: 100%; text-align: left; font: inherit; cursor: pointer; background: none;
-  border: 0; border-left: 3px solid #dc2626; border-radius: 0 6px 6px 0; padding: 4px 8px; margin-bottom: 4px; color: #1d1d1f;
+  display: flex; gap: 9px; align-items: flex-start; box-sizing: border-box; width: 100%; padding: 6px 4px;
+  text-align: left; font: inherit; color: inherit; cursor: pointer; background: none; border: 0; border-radius: 6px;
 }
-.item.uncertain { border-left-color: #eab308; }
-.item:hover, .item:focus-visible { background: #f4f4f5; outline: none; }
+.item .dot { margin-top: 1px; }
+.item:hover, .item:focus-visible { background: var(--aa-soft); }
+.item:focus-visible { outline: 2px solid var(--aa-focus); outline-offset: -2px; }
+.text { min-width: 0; }
 .name { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.why { display: block; font-size: 12px; color: #6b6b70; }
+.why { display: block; font-size: 12px; color: var(--aa-muted); }
 [hidden] { display: none !important; }
 `;
 
@@ -64,6 +75,7 @@ export class Panel {
   private select: HTMLSelectElement;
   private listEl: HTMLElement;
   private noteEl: HTMLElement;
+  private fillEl: HTMLElement;
   private stopEl: HTMLElement;
   private noteTimer = 0;
   private report: Pick<FillReport, "filled" | "total"> | null = null;
@@ -75,9 +87,10 @@ export class Panel {
     root.innerHTML = `
       <style>${CSS}</style>
       <div class="wrap">
-        <div class="pill" title="Internship AutoApply">AutoApply</div>
+        <button class="pill" title="Open AutoApply" aria-label="Open AutoApply">${barLogoSvg()}<i></i></button>
         <div class="panel" hidden>
           <div class="head">
+            <span class="logo-tile">${logoSvg(true)}</span>
             <span class="title">AutoApply</span>
             <span>
               <button class="icon settings" title="Edit profile">⚙</button>
@@ -87,8 +100,8 @@ export class Panel {
           <label>Found via
             <select>${FOUND_VIA_OPTIONS.map((o) => `<option>${o}</option>`).join("")}</select>
           </label>
-          <button class="fill">Fill this page</button>
-          <button class="stop" hidden>Stop</button>
+          <button class="btn solid fill">Fill this page</button>
+          <button class="btn line stop" hidden>Stop</button>
           <div class="status" role="status"></div>
           <div class="note" hidden></div>
           <ul class="list"></ul>
@@ -100,6 +113,7 @@ export class Panel {
     this.statusEl = root.querySelector(".status")!;
     this.listEl = root.querySelector(".list")!;
     this.noteEl = root.querySelector(".note")!;
+    this.fillEl = root.querySelector(".fill")!;
     this.stopEl = root.querySelector(".stop")!;
     this.select = root.querySelector("select")!;
     this.select.value = foundVia;
@@ -107,7 +121,7 @@ export class Panel {
     this.pill.addEventListener("click", () => this.expand());
     root.querySelector(".min")!.addEventListener("click", () => this.collapse());
     root.querySelector(".settings")!.addEventListener("click", cb.onOpenSettings);
-    root.querySelector(".fill")!.addEventListener("click", cb.onFill);
+    this.fillEl.addEventListener("click", cb.onFill);
     // detail > 1: the second half of a double-click on Fill, not a press of Stop.
     this.stopEl.addEventListener("click", (e) => e.detail <= 1 && cb.onStop());
     this.select.addEventListener("change", () => cb.onFoundViaChange(this.select.value as FoundVia));
@@ -150,14 +164,16 @@ export class Panel {
     }
   }
 
-  /** While a fill runs: "Filling…" and the Stop button. */
+  /** While a fill runs: "Filling…", and Stop takes the place of Fill. */
   startFilling() {
     this.setStatus("Filling…");
+    this.fillEl.hidden = true;
     this.stopEl.hidden = false;
   }
 
   endFilling() {
     this.stopEl.hidden = true;
+    this.fillEl.hidden = false;
   }
 
   /** Back to how the panel looks before any fill. */
@@ -215,11 +231,12 @@ export class Panel {
         const li = document.createElement("li");
         const button = document.createElement("button");
         button.className = `item ${item.status}`;
+        button.innerHTML = `${dotSvg(item.status)}<span class="text"></span>`;
         for (const [cls, text] of [["name", item.label], ["why", item.reason]]) {
           const span = document.createElement("span");
           span.className = cls;
           span.textContent = text;
-          button.appendChild(span);
+          button.lastElementChild!.appendChild(span);
         }
         button.title = item.label;
         button.addEventListener("click", () => this.cb.onJump(item.target));
